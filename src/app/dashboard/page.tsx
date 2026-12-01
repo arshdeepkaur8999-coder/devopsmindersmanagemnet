@@ -2,296 +2,217 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import {
-  AlertTriangle,
-  ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  FileText,
-  PenSquare,
-  Search,
-  Settings,
-  Users,
-} from "lucide-react";
-import {
+  ActionCard,
   Button,
-  Card,
   KpiCard,
-  PageHeader,
-  StatePanel,
+  SlideDrawer,
   StatusBadge,
 } from "@/components/ui/Primitives";
 import { useWorkspace } from "@/context/WorkspaceContext";
-import type { ScreenStateMode } from "@/lib/types";
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export default function DashboardPage() {
-  const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
-  const { drafts, calendarPosts, leads, activity } = useWorkspace();
+  const { drafts, calendarPosts, leads, analyticsProviders, activity } =
+    useWorkspace();
+  const [drawer, setDrawer] = useState<null | "tasks" | "activity">(null);
 
-  const draftsAwaitingApproval = drafts.filter(
-    (d) => d.status === "In Review" || d.status === "Draft"
+  const draftsInReview = drafts.filter(
+    (d) => d.status === "Draft" || d.status === "In Review"
+  );
+  const qualifiedLeads = leads.filter(
+    (l) => l.stage === "Qualified" || l.stage === "Proposal" || l.stage === "Won"
   );
   const overdueLeads = leads.filter((l) => l.overdue);
   const failedPosts = calendarPosts.filter((p) => p.status === "Failed");
-  const scheduledPosts = calendarPosts.filter((p) => p.status === "Scheduled");
 
-  const priorityCount =
-    overdueLeads.length + failedPosts.length + draftsAwaitingApproval.length;
+  const connectedEnquiries = analyticsProviders
+    .filter((p) => p.connected)
+    .reduce((sum, p) => sum + (p.enquiries ?? 0), 0);
+  const linkedinConnected = analyticsProviders.find(
+    (p) => p.id === "prov-linkedin"
+  )?.connected;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Overview"
-        description="Daily priorities, items awaiting human approval, overdue follow-ups, and live workspace metrics."
-        stateMode={stateMode}
-        onStateModeChange={setStateMode}
-        actions={
-          <Link href="/content" className="w-full sm:w-auto">
-            <Button className="w-full sm:w-auto">
-              <PenSquare className="w-4 h-4" />
-              New Content Draft
-            </Button>
-          </Link>
-        }
-      />
-
-      {stateMode !== "ready" ? (
-        <StatePanel
-          mode={stateMode}
-          title={
-            stateMode === "empty"
-              ? "Your workspace overview is clear"
-              : undefined
-          }
-          message={
-            stateMode === "empty"
-              ? "No drafts, scheduled posts, or leads have been created yet. Start by generating your first draft in Content Studio."
-              : undefined
-          }
-          actionLabel={
-            stateMode === "empty" ? "Open Content Studio" : "Return to Live Data"
-          }
-          onAction={() => setStateMode("ready")}
+      {/* Row 1: 3 Clean KPI Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <KpiCard
+          label="Posts this month"
+          value={pad2(calendarPosts.length)}
+          href="/calendar"
         />
-      ) : (
-        <>
-          <section
-            aria-label="Key performance indicators"
-            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
-          >
-            <KpiCard
-              label="Drafts Awaiting Approval"
-              value={String(draftsAwaitingApproval.length)}
-              caption="Click to review drafts in Content Studio"
-              href="/content"
-              tone={draftsAwaitingApproval.length > 0 ? "warning" : "success"}
-            />
-            <KpiCard
-              label="Scheduled Posts"
-              value={String(scheduledPosts.length)}
-              caption={
-                failedPosts.length > 0
-                  ? `${failedPosts.length} failed post preserved for safe retry`
-                  : "All scheduled posts healthy"
-              }
-              href="/calendar"
-              tone={failedPosts.length > 0 ? "error" : "success"}
-            />
-            <KpiCard
-              label="Active Qualified Leads"
-              value={String(leads.length)}
-              caption={
-                overdueLeads.length > 0
-                  ? `${overdueLeads.length} overdue follow-up needs attention`
-                  : "All lead follow-ups on track"
-              }
-              href="/leads"
-              tone={overdueLeads.length > 0 ? "warning" : "success"}
-            />
-          </section>
+        <KpiCard
+          label="Qualified leads"
+          value={pad2(qualifiedLeads.length)}
+          href="/leads"
+        />
+        <KpiCard
+          label="Follow-ups due"
+          value={pad2(overdueLeads.length || leads.length)}
+          href="/leads"
+        />
+      </section>
 
-          <Card className="p-5">
-            <h2 className="text-lg font-semibold text-forest">Quick Actions</h2>
-            <p className="text-xs text-slate-copy mt-0.5">
-              Jump directly into the relevant module to create, review, or schedule work.
-            </p>
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <Link href="/content">
-                <Button variant="secondary" className="w-full justify-between">
-                  <span className="inline-flex items-center gap-2">
-                    <PenSquare className="w-4 h-4 text-forest" />
-                    Draft Content
+      {/* Row 2 & 3: Clean 2x2 Action Cards */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <ActionCard
+          title="Today's priorities"
+          lines={[
+            `Review ${draftsInReview.length} content ${draftsInReview.length === 1 ? "draft" : "drafts"}`,
+            `Follow up with ${overdueLeads.length > 0 ? `${overdueLeads.length} overdue` : leads.length} prospect${leads.length === 1 ? "" : "s"}`,
+            failedPosts.length > 0
+              ? `${failedPosts.length} failed post preserved for safe retry`
+              : "Check social account status",
+          ]}
+          actionLabel="Open tasks"
+          onAction={() => setDrawer("tasks")}
+        />
+
+        <ActionCard
+          title="Recent activity"
+          lines={activity.slice(0, 3).map((a) => a.text)}
+          actionLabel="View activity"
+          onAction={() => setDrawer("activity")}
+        />
+
+        <ActionCard
+          title="Growth snapshot"
+          lines={[
+            `Verified enquiries: ${connectedEnquiries}`,
+            linkedinConnected
+              ? "LinkedIn connected & syncing real engagement"
+              : "Connect LinkedIn to see engagement",
+            "Use real metrics only",
+          ]}
+          actionLabel="Analytics"
+          href="/analytics"
+        />
+
+        <ActionCard
+          title="Quick actions"
+          lines={[
+            "Generate a social post",
+            "Research a target industry",
+            "Add a potential customer",
+          ]}
+          actionLabel="Create"
+          href="/content"
+        />
+      </section>
+
+      {/* Priorities Drawer */}
+      <SlideDrawer
+        open={drawer === "tasks"}
+        title="Today's priorities"
+        subtitle="Items needing human review or action across your workspace."
+        onClose={() => setDrawer(null)}
+      >
+        <div className="space-y-3">
+          {overdueLeads.map((lead) => (
+            <div
+              key={lead.id}
+              className="p-4 rounded-[12px] border border-[#F4C2C2] bg-[#FDECEC]/60 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-forest">
+                  <AlertTriangle className="w-4 h-4 text-[#9E2A2B] shrink-0" />
+                  <span className="truncate">
+                    Overdue: {lead.name} ({lead.company})
                   </span>
-                  <ArrowRight className="w-4 h-4 text-muted-copy" />
-                </Button>
-              </Link>
-              <Link href="/calendar">
-                <Button variant="secondary" className="w-full justify-between">
-                  <span className="inline-flex items-center gap-2">
-                    <CalendarDays className="w-4 h-4 text-forest" />
-                    Review Calendar
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-muted-copy" />
-                </Button>
-              </Link>
-              <Link href="/research">
-                <Button variant="secondary" className="w-full justify-between">
-                  <span className="inline-flex items-center gap-2">
-                    <Search className="w-4 h-4 text-forest" />
-                    Run Research
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-muted-copy" />
-                </Button>
-              </Link>
-              <Link href="/leads">
-                <Button variant="secondary" className="w-full justify-between">
-                  <span className="inline-flex items-center gap-2">
-                    <Users className="w-4 h-4 text-forest" />
-                    Follow Up Leads
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-muted-copy" />
+                </div>
+                <p className="text-xs text-slate-copy mt-0.5">
+                  Due {lead.nextFollowUp} · Owner: {lead.owner}
+                </p>
+              </div>
+              <Link href="/leads" onClick={() => setDrawer(null)}>
+                <Button size="sm" variant="secondary">
+                  Review
                 </Button>
               </Link>
             </div>
-          </Card>
+          ))}
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card className="p-4 sm:p-5 space-y-4 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold text-forest">
-                  Needs Your Attention
-                </h2>
-                <StatusBadge
-                  label={`${priorityCount} priority ${priorityCount === 1 ? "item" : "items"}`}
-                  tone={priorityCount > 0 ? "warning" : "success"}
-                />
+          {failedPosts.map((post) => (
+            <div
+              key={post.id}
+              className="p-4 rounded-[12px] border border-[#F5D99B] bg-[#FEF6E6]/70 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <StatusBadge label="Failed" tone="error" />
+                  <span className="text-sm font-semibold text-forest truncate">
+                    {post.title}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-copy mt-1">
+                  {post.failureReason}
+                </p>
               </div>
+              <Link href="/calendar" onClick={() => setDrawer(null)}>
+                <Button size="sm" variant="secondary">
+                  Retry
+                </Button>
+              </Link>
+            </div>
+          ))}
 
-              <div className="space-y-3">
-                {overdueLeads.map((lead) => (
-                  <div
-                    key={lead.id}
-                    className="p-4 rounded-[12px] border border-[#F4C2C2] bg-[#FDECEC]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle
-                          className="w-4 h-4 text-[#9E2A2B] shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="text-sm font-semibold text-forest">
-                          Overdue follow-up: {lead.name} ({lead.company})
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-copy">
-                        Due {lead.nextFollowUp} · Owner: {lead.owner}
-                      </p>
-                    </div>
-                    <Link href="/leads">
-                      <Button size="sm" variant="secondary">
-                        Review Lead
-                      </Button>
-                    </Link>
-                  </div>
-                ))}
-
-                {failedPosts.map((post) => (
-                  <div
-                    key={post.id}
-                    className="p-4 rounded-[12px] border border-[#F5D99B] bg-[#FEF6E6]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <StatusBadge label="Publish Failed" tone="error" />
-                        <span className="text-sm font-semibold text-forest">
-                          {post.title}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-copy">
-                        {post.failureReason}
-                      </p>
-                    </div>
-                    <Link href="/calendar">
-                      <Button size="sm" variant="secondary">
-                        Safe Retry
-                      </Button>
-                    </Link>
-                  </div>
-                ))}
-
-                {draftsAwaitingApproval.slice(0, 3).map((draft) => (
-                  <div
-                    key={draft.id}
-                    className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <StatusBadge
-                          label={draft.status}
-                          tone={draft.status === "In Review" ? "warning" : "neutral"}
-                        />
-                        <span className="text-sm font-semibold text-forest">
-                          {draft.title}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-copy">
-                        {draft.platform} · Updated {draft.updatedAt}
-                      </p>
-                    </div>
-                    <Link href="/content">
-                      <Button size="sm" variant="secondary">
-                        Open Draft
-                      </Button>
-                    </Link>
-                  </div>
-                ))}
-
-                {priorityCount === 0 && (
-                  <div className="p-4 rounded-[12px] bg-soft-green border border-light-green text-sm text-forest flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    All overdue tasks, failed publishes, and draft reviews are cleared.
-                  </div>
-                )}
+          {draftsInReview.map((draft) => (
+            <div
+              key={draft.id}
+              className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/70 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <StatusBadge
+                    label={draft.status}
+                    tone={draft.status === "In Review" ? "warning" : "neutral"}
+                  />
+                  <span className="text-sm font-semibold text-forest truncate">
+                    {draft.title}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-copy mt-1">
+                  {draft.platform} · {draft.updatedAt}
+                </p>
               </div>
-            </Card>
+              <Link href="/content" onClick={() => setDrawer(null)}>
+                <Button size="sm" variant="secondary">
+                  Open
+                </Button>
+              </Link>
+            </div>
+          ))}
 
-            <Card className="p-4 sm:p-5 space-y-4 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold text-forest">
-                  Recent Activity
-                </h2>
-                <span className="text-xs text-muted-copy">Live log</span>
+          {overdueLeads.length === 0 &&
+            failedPosts.length === 0 &&
+            draftsInReview.length === 0 && (
+              <div className="p-4 rounded-[12px] bg-soft-green text-sm text-forest flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                All priority items are cleared.
               </div>
+            )}
+        </div>
+      </SlideDrawer>
 
-              <ul className="divide-y divide-border-subtle">
-                {activity.slice(0, 6).map((item) => (
-                  <li key={item.id} className="py-3 flex items-start gap-3">
-                    <div className="mt-0.5 w-8 h-8 rounded-full bg-soft-green flex items-center justify-center text-forest shrink-0">
-                      {item.type === "lead" ? (
-                        <Users className="w-4 h-4" />
-                      ) : item.type === "research" ? (
-                        <FileText className="w-4 h-4" />
-                      ) : item.type === "settings" ? (
-                        <Settings className="w-4 h-4" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm text-forest font-medium">
-                        {item.text}
-                      </p>
-                      <p className="text-xs text-muted-copy mt-0.5">
-                        {item.meta}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </div>
-        </>
-      )}
+      {/* Activity Drawer */}
+      <SlideDrawer
+        open={drawer === "activity"}
+        title="Recent activity"
+        subtitle="Live log of actions across all modules."
+        onClose={() => setDrawer(null)}
+      >
+        <ul className="divide-y divide-border-subtle">
+          {activity.map((item) => (
+            <li key={item.id} className="py-3.5">
+              <p className="text-sm font-medium text-forest">{item.text}</p>
+              <p className="text-xs text-muted-copy mt-0.5">{item.meta}</p>
+            </li>
+          ))}
+        </ul>
+      </SlideDrawer>
     </div>
   );
 }

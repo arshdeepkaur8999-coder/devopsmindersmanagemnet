@@ -2,31 +2,32 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
-  BookOpen,
   CheckCircle2,
   ExternalLink,
   FilePlus2,
   Loader2,
   Search,
-  Sparkles,
   UserPlus,
 } from "lucide-react";
 import {
+  ActionCard,
   Button,
   Card,
   ConfirmModal,
-  PageHeader,
-  StatePanel,
+  KpiCard,
+  SlideDrawer,
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
 import { useWorkspace } from "@/context/WorkspaceContext";
-import type { ResearchBrief, ScreenStateMode } from "@/lib/types";
+import type { ResearchBrief } from "@/lib/types";
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
 const RESEARCH_STEPS = [
-  "Searching verified external industry reports & sources...",
+  "Searching verified external industry sources...",
   "Validating source URLs, retrieval dates, and evidence levels...",
-  "Separating sourced facts from AI strategic recommendations...",
+  "Separating sourced facts from AI recommendations...",
 ];
 
 export default function MarketResearchPage() {
@@ -36,7 +37,10 @@ export default function MarketResearchPage() {
     convertFindingToContent,
     convertFindingToLead,
   } = useWorkspace();
-  const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
+
+  const [drawer, setDrawer] = useState<
+    null | "run" | "evidence" | "ai" | "briefs"
+  >(null);
   const [selectedId, setSelectedId] = useState<string>(
     researchBriefs[0]?.id ?? ""
   );
@@ -47,16 +51,12 @@ export default function MarketResearchPage() {
 
   const [isResearching, setIsResearching] = useState(false);
   const [researchStep, setResearchStep] = useState(0);
-  const [isConverting, setIsConverting] = useState(false);
-  const timersRef = useRef<number[]>([]);
-
   const [confirmConvert, setConfirmConvert] = useState<
     null | { target: "lead" | "content"; text: string; sourceName: string }
   >(null);
+  const [isConverting, setIsConverting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-
-  const activeBrief =
-    researchBriefs.find((b) => b.id === selectedId) ?? researchBriefs[0];
+  const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
     return () => {
@@ -64,50 +64,61 @@ export default function MarketResearchPage() {
     };
   }, []);
 
+  const activeBrief =
+    researchBriefs.find((b) => b.id === selectedId) ?? researchBriefs[0];
+
+  const totalSources = researchBriefs.reduce(
+    (sum, b) => sum + b.evidence.length,
+    0
+  );
+  const totalRecs = researchBriefs.reduce(
+    (sum, b) => sum + b.aiRecommendations.length,
+    0
+  );
+
   const handleRunResearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (isResearching) return;
-
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
-    setToast(null);
     setIsResearching(true);
     setResearchStep(0);
 
-    const t1 = window.setTimeout(() => setResearchStep(1), 550);
-    const t2 = window.setTimeout(() => setResearchStep(2), 1100);
+    const t1 = window.setTimeout(() => setResearchStep(1), 500);
+    const t2 = window.setTimeout(() => setResearchStep(2), 1000);
     const t3 = window.setTimeout(() => {
       const id = `res-${Date.now()}`;
-      const newBrief: ResearchBrief = {
+      const brief: ResearchBrief = {
         id,
         title: `${market.trim()} — Opportunity Brief`,
         market: market.trim(),
         segment: segment.trim(),
         createdAt: "Just now",
-        summary: `Saved research brief for "${question.trim()}". Sourced evidence and AI recommendations are separated below for review.`,
+        summary: `Saved research brief for "${question.trim()}".`,
         evidence: [
           {
-            id: `ev-${Date.now()}-1`,
-            fact: "Regulated SaaS vendors increasingly require automated audit trails inside CI/CD pipelines to close enterprise security reviews.",
-            sourceName: "Cloud Security Alliance Industry Report",
+            id: `ev-${Date.now()}`,
+            fact: "Regulated SaaS vendors increasingly require automated audit trails inside CI/CD pipelines to close enterprise deals.",
+            sourceName: "Cloud Security Alliance Report",
             sourceUrl: "https://cloudsecurityalliance.org/research/",
             retrievedAt: "2026-12-01",
             evidenceLevel: "High",
           },
         ],
         aiRecommendations: [
-          "Draft an educational checklist on automated SOC 2 / HIPAA deployment evidence for engineering leaders.",
-          "Qualify outbound prospects who recently announced Series B funding and enterprise healthcare expansion.",
+          "Publish a compliance-ready CI/CD checklist for engineering leaders.",
+          "Qualify outbound prospects expanding into regulated enterprise markets.",
         ],
       };
-      addResearchBrief(newBrief);
+      addResearchBrief(brief);
       setSelectedId(id);
       setMarket("");
       setSegment("");
       setQuestion("");
       setIsResearching(false);
-      setToast(`Saved new market research brief: "${newBrief.title}".`);
-    }, 1650);
+      setDrawer("evidence");
+      setToast(`Saved new research brief: "${brief.title}".`);
+    }, 1500);
 
     timersRef.current.push(t1, t2, t3);
   };
@@ -122,14 +133,10 @@ export default function MarketResearchPage() {
           confirmConvert.sourceName,
           activeBrief.market
         );
-        setToast(
-          "Created a new prospect record in Leads & CRM linked to this verified evidence."
-        );
+        setToast("Created new prospect in Leads & CRM.");
       } else {
         convertFindingToContent(confirmConvert.text, confirmConvert.sourceName);
-        setToast(
-          "Created a new Draft brief in Content Studio referencing this verified finding."
-        );
+        setToast("Created new Draft in Content Studio.");
       }
       setIsConverting(false);
       setConfirmConvert(null);
@@ -143,357 +150,312 @@ export default function MarketResearchPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Market Research"
-        description="Generate evidence-backed market briefs. Every finding displays its source URL and retrieval date, clearly separated from AI recommendations."
-        stateMode={stateMode}
-        onStateModeChange={setStateMode}
-      />
-
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
 
-      {stateMode !== "ready" ? (
-        <StatePanel
-          mode={stateMode}
-          title={stateMode === "empty" ? "No research briefs saved" : undefined}
-          message={
-            stateMode === "empty"
-              ? "Submit a market and research question to generate your first sourced brief."
-              : undefined
-          }
-          actionLabel="Return to Live Data"
-          onAction={() => setStateMode("ready")}
+      {/* Row 1: 3 Clean KPI Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <KpiCard
+          label="Saved briefs"
+          value={pad2(researchBriefs.length)}
+          onClick={() => setDrawer("briefs")}
         />
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 space-y-6 min-w-0">
-            <Card className="p-4 sm:p-5">
-              <h2 className="text-lg font-semibold text-forest">
-                New Research Brief
-              </h2>
-              <form onSubmit={handleRunResearch} className="mt-4 space-y-4">
-                <div>
-                  <label
-                    htmlFor="mr-market"
-                    className="block text-sm font-medium text-forest mb-1"
-                  >
-                    Target Market
-                  </label>
-                  <input
-                    id="mr-market"
-                    type="text"
-                    required
-                    disabled={isResearching}
-                    placeholder="e.g. Cloud-native Healthcare SaaS"
-                    value={market}
-                    onChange={(e) => setMarket(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy disabled:opacity-60"
-                  />
-                </div>
+        <KpiCard
+          label="Verified sources"
+          value={pad2(totalSources)}
+          onClick={() => setDrawer("evidence")}
+        />
+        <KpiCard
+          label="AI recommendations"
+          value={pad2(totalRecs)}
+          onClick={() => setDrawer("ai")}
+        />
+      </section>
 
-                <div>
-                  <label
-                    htmlFor="mr-segment"
-                    className="block text-sm font-medium text-forest mb-1"
-                  >
-                    Segment &amp; Geography
-                  </label>
-                  <input
-                    id="mr-segment"
-                    type="text"
-                    required
-                    disabled={isResearching}
-                    placeholder="e.g. Series A–C · US & Europe"
-                    value={segment}
-                    onChange={(e) => setSegment(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy disabled:opacity-60"
-                  />
-                </div>
+      {/* Row 2 & 3: Clean 2x2 Action Cards */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <ActionCard
+          title="New research brief"
+          lines={[
+            "Enter target market, segment, and focus question",
+            "Collects sourced facts with URLs and retrieval dates",
+            "Saves reusable brief to workspace",
+          ]}
+          actionLabel="Run research"
+          onAction={() => setDrawer("run")}
+        />
 
-                <div>
-                  <label
-                    htmlFor="mr-question"
-                    className="block text-sm font-medium text-forest mb-1"
-                  >
-                    Research Focus Question
-                  </label>
-                  <textarea
-                    id="mr-question"
-                    rows={3}
-                    required
-                    disabled={isResearching}
-                    placeholder="e.g. What DevOps compliance bottlenecks delay enterprise deals?"
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    className="w-full p-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy disabled:opacity-60"
-                  />
-                </div>
+        <ActionCard
+          title="Verified sourced facts"
+          lines={[
+            activeBrief?.evidence[0]?.sourceName ?? "External industry reports",
+            `Retrieved: ${activeBrief?.evidence[0]?.retrievedAt ?? "2026-11-28"} · Evidence: ${activeBrief?.evidence[0]?.evidenceLevel ?? "High"}`,
+            "Convert findings to Lead or Content Brief with confirmation",
+          ]}
+          actionLabel="View evidence"
+          onAction={() => setDrawer("evidence")}
+        />
 
-                <Button
-                  type="submit"
-                  className="w-full"
-                  loading={isResearching}
-                  loadingText="Running AI Research..."
-                >
-                  <Search className="w-4 h-4" />
-                  Run &amp; Save Research Brief
-                </Button>
-              </form>
-            </Card>
+        <ActionCard
+          title="AI recommendations"
+          lines={[
+            activeBrief?.aiRecommendations[0] ??
+              "Clearly separated from verified facts",
+            "Human review required before acting",
+            "Aligns with DevOpsMinders positioning",
+          ]}
+          actionLabel="Review ideas"
+          onAction={() => setDrawer("ai")}
+        />
 
-            <Card className="p-4 sm:p-5 space-y-3">
-              <h2 className="text-base font-semibold text-forest">
-                Saved Briefs ({researchBriefs.length})
-              </h2>
-              <div className="space-y-2">
-                {researchBriefs.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    disabled={isResearching}
-                    onClick={() => setSelectedId(b.id)}
-                    className={`w-full text-left p-3.5 rounded-[10px] border cursor-pointer transition-all duration-150 active:scale-[0.99] disabled:opacity-60 ${
-                      b.id === activeBrief?.id
-                        ? "bg-soft-green border-light-green"
-                        : "bg-surface border-border-subtle hover:bg-offwhite"
-                    }`}
-                  >
-                    <p className="text-sm font-semibold text-forest break-words">
-                      {b.title}
-                    </p>
-                    <p className="text-xs text-muted-copy mt-1">
-                      {b.market} · {b.createdAt}
-                    </p>
-                  </button>
-                ))}
+        <ActionCard
+          title="Saved briefs"
+          lines={[
+            activeBrief?.title ?? "Market Opportunity Brief",
+            `Market: ${activeBrief?.market ?? "B2B SaaS"}`,
+            `${researchBriefs.length} saved research ${researchBriefs.length === 1 ? "brief" : "briefs"} available`,
+          ]}
+          actionLabel="Open briefs"
+          onAction={() => setDrawer("briefs")}
+        />
+      </section>
+
+      {/* Run Research Drawer */}
+      <SlideDrawer
+        open={drawer === "run"}
+        title="Run market research"
+        subtitle="Creates a saved brief separating sourced facts from AI suggestions."
+        onClose={() => !isResearching && setDrawer(null)}
+      >
+        {isResearching ? (
+          <Card className="p-5 space-y-5 border-light-green">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-[10px] bg-forest flex items-center justify-center shrink-0">
+                <Search className="w-5 h-5 text-lemon animate-pulse" />
               </div>
-            </Card>
-          </div>
-
-          <div className="lg:col-span-7 space-y-6 min-w-0">
-            {isResearching ? (
-              <Card className="p-5 sm:p-6 space-y-6 border-light-green">
-                <div className="flex items-center gap-3.5">
-                  <div className="relative w-11 h-11 rounded-[12px] bg-forest flex items-center justify-center shrink-0">
-                    <Search className="w-5 h-5 text-lemon animate-pulse" />
-                    <span
-                      aria-hidden="true"
-                      className="absolute -inset-1 rounded-[14px] border-2 border-lemon/70 animate-ping opacity-35"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base sm:text-lg font-semibold text-forest">
-                        Running Sourced Market Research
-                      </h2>
-                      <StatusBadge label="Collecting Evidence" tone="warning" />
-                    </div>
-                    <p className="text-xs sm:text-sm text-slate-copy mt-0.5 break-words">
-                      {RESEARCH_STEPS[researchStep]}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-copy">
-                    <span>
-                      Step {researchStep + 1} of {RESEARCH_STEPS.length}
-                    </span>
-                    <span className="text-forest font-semibold">
-                      {progressPct}%
-                    </span>
-                  </div>
-                  <div className="w-full h-2.5 rounded-full bg-soft-green border border-border-subtle overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-lemon border-r-2 border-forest transition-all duration-500 ease-out"
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <ul className="space-y-2.5">
-                  {RESEARCH_STEPS.map((stepText, idx) => {
-                    const done = idx < researchStep;
-                    const active = idx === researchStep;
-                    return (
-                      <li
-                        key={stepText}
-                        className={`flex items-center gap-2.5 text-xs sm:text-sm px-3.5 py-2.5 rounded-[10px] border transition-colors ${
-                          active
-                            ? "bg-soft-green border-light-green text-forest font-medium"
-                            : done
-                              ? "bg-offwhite border-border-subtle text-forest"
-                              : "bg-surface border-border-subtle/70 text-muted-copy"
-                        }`}
-                      >
-                        {done ? (
-                          <CheckCircle2 className="w-4 h-4 text-[#1B5E3A] shrink-0" />
-                        ) : active ? (
-                          <Loader2 className="w-4 h-4 text-forest animate-spin shrink-0" />
-                        ) : (
-                          <span className="w-4 h-4 rounded-full border border-border-subtle shrink-0" />
-                        )}
-                        <span className="break-words">{stepText}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                <div
-                  aria-hidden="true"
-                  className="p-4 rounded-[12px] bg-offwhite border border-border-subtle space-y-3"
+              <div>
+                <p className="text-sm font-semibold text-forest">
+                  Collecting verified market evidence
+                </p>
+                <p className="text-xs text-slate-copy">
+                  {RESEARCH_STEPS[researchStep]}
+                </p>
+              </div>
+            </div>
+            <div className="w-full h-2 rounded-full bg-soft-green overflow-hidden">
+              <div
+                className="h-full bg-lemon border-r-2 border-forest transition-all duration-500"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <ul className="space-y-2">
+              {RESEARCH_STEPS.map((s, idx) => (
+                <li
+                  key={s}
+                  className="flex items-center gap-2 text-xs text-forest"
                 >
-                  <div className="h-4 w-3/4 rounded bg-light-green/50 animate-pulse" />
-                  <div className="h-3 w-full rounded bg-border-subtle/80 animate-pulse" />
-                  <div className="h-3 w-5/6 rounded bg-border-subtle/80 animate-pulse" />
-                </div>
-              </Card>
-            ) : (
-              activeBrief && (
-                <>
-                  <Card className="p-5 sm:p-6 space-y-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-border-subtle">
-                      <div className="min-w-0">
-                        <h2 className="text-lg sm:text-xl font-semibold text-forest break-words">
-                          {activeBrief.title}
-                        </h2>
-                        <p className="text-xs text-muted-copy mt-1">
-                          {activeBrief.market} · {activeBrief.segment} · Saved{" "}
-                          {activeBrief.createdAt}
-                        </p>
-                      </div>
-                      <StatusBadge
-                        label={`${activeBrief.evidence.length} Sourced Facts`}
-                        tone="success"
-                      />
-                    </div>
-                    <p className="text-sm text-slate-copy leading-relaxed break-words">
-                      {activeBrief.summary}
-                    </p>
-                  </Card>
+                  {idx < researchStep ? (
+                    <CheckCircle2 className="w-4 h-4 text-[#1B5E3A] shrink-0" />
+                  ) : idx === researchStep ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  ) : (
+                    <span className="w-4 h-4 rounded-full border border-border-subtle shrink-0" />
+                  )}
+                  <span>{s}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : (
+          <form onSubmit={handleRunResearch} className="space-y-4">
+            <div>
+              <label
+                htmlFor="mr-market"
+                className="block text-sm font-medium text-forest mb-1"
+              >
+                Target market
+              </label>
+              <input
+                id="mr-market"
+                type="text"
+                required
+                placeholder="e.g. Cloud-native Healthcare SaaS"
+                value={market}
+                onChange={(e) => setMarket(e.target.value)}
+                className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest placeholder:text-muted-copy"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="mr-segment"
+                className="block text-sm font-medium text-forest mb-1"
+              >
+                Segment &amp; geography
+              </label>
+              <input
+                id="mr-segment"
+                type="text"
+                required
+                placeholder="e.g. Series A–C · US & UK"
+                value={segment}
+                onChange={(e) => setSegment(e.target.value)}
+                className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest placeholder:text-muted-copy"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="mr-q"
+                className="block text-sm font-medium text-forest mb-1"
+              >
+                Focus question
+              </label>
+              <textarea
+                id="mr-q"
+                rows={3}
+                required
+                placeholder="e.g. What DevOps compliance bottlenecks delay enterprise deals?"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest placeholder:text-muted-copy"
+              />
+            </div>
+            <Button type="submit" className="w-full">
+              <Search className="w-4 h-4" />
+              Run &amp; save brief
+            </Button>
+          </form>
+        )}
+      </SlideDrawer>
 
-                  <Card className="p-5 sm:p-6 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-base font-semibold text-forest flex items-center gap-2">
-                        <BookOpen className="w-4 h-4" />
-                        Verified Sourced Facts
-                      </h3>
-                      <StatusBadge label="External Evidence" tone="success" />
-                    </div>
-
-                    <div className="space-y-3">
-                      {activeBrief.evidence.map((ev) => (
-                        <div
-                          key={ev.id}
-                          className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/60 space-y-2.5"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <StatusBadge
-                              label={`Evidence: ${ev.evidenceLevel}`}
-                              tone={
-                                ev.evidenceLevel === "High"
-                                  ? "success"
-                                  : "warning"
-                              }
-                            />
-                            <span className="text-xs text-muted-copy">
-                              Retrieved {ev.retrievedAt}
-                            </span>
-                          </div>
-                          <p className="text-sm text-forest leading-relaxed break-words">
-                            {ev.fact}
-                          </p>
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <a
-                              href={ev.sourceUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs font-medium text-forest underline underline-offset-2 hover:text-forest-hover break-all"
-                            >
-                              {ev.sourceName}
-                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                            </a>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() =>
-                                  setConfirmConvert({
-                                    target: "content",
-                                    text: ev.fact,
-                                    sourceName: ev.sourceName,
-                                  })
-                                }
-                              >
-                                <FilePlus2 className="w-3.5 h-3.5" />
-                                To Content Brief
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() =>
-                                  setConfirmConvert({
-                                    target: "lead",
-                                    text: ev.fact,
-                                    sourceName: ev.sourceName,
-                                  })
-                                }
-                              >
-                                <UserPlus className="w-3.5 h-3.5" />
-                                To Lead
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </Card>
-
-                  <Card className="p-5 sm:p-6 space-y-4 bg-soft-green/40 border-light-green">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-base font-semibold text-forest flex items-center gap-2">
-                        <Sparkles className="w-4 h-4" />
-                        AI Recommendations (Review Required)
-                      </h3>
-                      <StatusBadge label="AI Suggestion" tone="warning" />
-                    </div>
-                    <p className="text-xs text-slate-copy">
-                      Recommendations are generated from the brief above and are
-                      intentionally separated from verified facts. Confirm before
-                      acting on them.
-                    </p>
-                    <ul className="space-y-2.5">
-                      {activeBrief.aiRecommendations.map((rec, idx) => (
-                        <li
-                          key={idx}
-                          className="p-3.5 rounded-[10px] bg-surface border border-border-subtle text-sm text-forest break-words"
-                        >
-                          {rec}
-                        </li>
-                      ))}
-                    </ul>
-                  </Card>
-                </>
-              )
-            )}
-          </div>
+      {/* Evidence Drawer */}
+      <SlideDrawer
+        open={drawer === "evidence"}
+        title="Verified sourced facts"
+        subtitle={activeBrief?.title}
+        onClose={() => setDrawer(null)}
+      >
+        <div className="space-y-3">
+          {activeBrief?.evidence.map((ev) => (
+            <div
+              key={ev.id}
+              className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/60 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <StatusBadge
+                  label={`Evidence: ${ev.evidenceLevel}`}
+                  tone={ev.evidenceLevel === "High" ? "success" : "warning"}
+                />
+                <span className="text-xs text-muted-copy">
+                  Retrieved {ev.retrievedAt}
+                </span>
+              </div>
+              <p className="text-sm text-forest leading-relaxed">{ev.fact}</p>
+              <a
+                href={ev.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2"
+              >
+                {ev.sourceName}
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    setConfirmConvert({
+                      target: "content",
+                      text: ev.fact,
+                      sourceName: ev.sourceName,
+                    })
+                  }
+                >
+                  <FilePlus2 className="w-3.5 h-3.5" />
+                  To Content Brief
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    setConfirmConvert({
+                      target: "lead",
+                      text: ev.fact,
+                      sourceName: ev.sourceName,
+                    })
+                  }
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  To Lead
+                </Button>
+              </div>
+            </div>
+          ))}
         </div>
-      )}
+      </SlideDrawer>
+
+      {/* AI Recommendations Drawer */}
+      <SlideDrawer
+        open={drawer === "ai"}
+        title="AI recommendations"
+        subtitle="Clearly separated from verified facts — review before acting."
+        onClose={() => setDrawer(null)}
+      >
+        <div className="space-y-3">
+          <StatusBadge label="AI Suggestion · Review Required" tone="warning" />
+          {activeBrief?.aiRecommendations.map((rec, idx) => (
+            <div
+              key={idx}
+              className="p-4 rounded-[12px] bg-soft-green/60 border border-light-green text-sm text-forest"
+            >
+              {rec}
+            </div>
+          ))}
+        </div>
+      </SlideDrawer>
+
+      {/* Saved Briefs Drawer */}
+      <SlideDrawer
+        open={drawer === "briefs"}
+        title="Saved research briefs"
+        subtitle="Select a brief to inspect its evidence and recommendations."
+        onClose={() => setDrawer(null)}
+      >
+        <div className="space-y-2.5">
+          {researchBriefs.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => {
+                setSelectedId(b.id);
+                setDrawer("evidence");
+              }}
+              className={`w-full text-left p-4 rounded-[12px] border cursor-pointer transition-colors ${
+                b.id === activeBrief?.id
+                  ? "bg-soft-green border-light-green"
+                  : "border-border-subtle hover:bg-offwhite"
+              }`}
+            >
+              <p className="text-sm font-semibold text-forest">{b.title}</p>
+              <p className="text-xs text-muted-copy mt-1">
+                {b.market} · {b.createdAt}
+              </p>
+            </button>
+          ))}
+        </div>
+      </SlideDrawer>
 
       <ConfirmModal
         open={confirmConvert !== null}
         loading={isConverting}
         title={
           confirmConvert?.target === "lead"
-            ? "Convert Finding to Lead?"
-            : "Create Content Brief from Finding?"
+            ? "Convert finding to Lead?"
+            : "Convert finding to Content Brief?"
         }
-        description={`Confirm creating a new ${
-          confirmConvert?.target === "lead"
-            ? "CRM prospect in Leads & CRM"
-            : "Draft in Content Studio"
-        } using this verified finding: "${confirmConvert?.text}"`}
-        confirmLabel="Confirm & Create"
+        description={`Create a new ${
+          confirmConvert?.target === "lead" ? "CRM lead" : "Content Studio draft"
+        } from: "${confirmConvert?.text}"`}
+        confirmLabel="Confirm & create"
         onConfirm={handleConfirmConvert}
         onCancel={() => setConfirmConvert(null)}
       />

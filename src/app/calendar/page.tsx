@@ -1,18 +1,20 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertCircle, CalendarDays, Clock, RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import {
+  ActionCard,
   Button,
-  Card,
   ConfirmModal,
-  PageHeader,
-  StatePanel,
+  KpiCard,
+  SlideDrawer,
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
 import { useWorkspace } from "@/context/WorkspaceContext";
-import type { CalendarPost, CalendarStatus, ScreenStateMode } from "@/lib/types";
+import type { CalendarPost, CalendarStatus } from "@/lib/types";
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
 const STATUS_TONE: Record<
   CalendarStatus,
@@ -25,15 +27,16 @@ const STATUS_TONE: Record<
 };
 
 export default function PublishingCalendarPage() {
-  const { calendarPosts, brand, reschedulePost, retryFailedPost } =
+  const { calendarPosts, drafts, brand, reschedulePost, retryFailedPost } =
     useWorkspace();
-  const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
-  const [viewMode, setViewMode] = useState<"weekly" | "monthly">("weekly");
-  const [platformFilter, setPlatformFilter] = useState<string>("All");
-  const [statusFilter, setStatusFilter] = useState<string>("All");
 
-  const [selectedId, setSelectedId] = useState<string>(
-    calendarPosts[0]?.id ?? ""
+  const [viewMode, setViewMode] = useState<"Weekly" | "Monthly">("Weekly");
+  const [platformFilter, setPlatformFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
+
+  const [drawer, setDrawer] = useState<null | "post" | "controls">(null);
+  const [selectedPost, setSelectedPost] = useState<CalendarPost | null>(
+    calendarPosts[0] ?? null
   );
   const [newDate, setNewDate] = useState(
     calendarPosts[0]?.scheduledDate ?? "2026-12-02"
@@ -41,324 +44,340 @@ export default function PublishingCalendarPage() {
   const [newTime, setNewTime] = useState(
     calendarPosts[0]?.scheduledTime ?? "10:30"
   );
-
   const [confirmAction, setConfirmAction] = useState<
     null | { type: "reschedule" } | { type: "retry" }
   >(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const filteredPosts = calendarPosts.filter((p) => {
-    const matchPlatform =
-      platformFilter === "All" || p.platform === platformFilter;
-    const matchStatus = statusFilter === "All" || p.status === statusFilter;
-    return matchPlatform && matchStatus;
-  });
-
-  const selectedPost =
-    calendarPosts.find((p) => p.id === selectedId) ?? filteredPosts[0] ?? null;
-
-  const selectPost = (post: CalendarPost) => {
-    setSelectedId(post.id);
+  const openPostDrawer = (post: CalendarPost) => {
+    setSelectedPost(post);
     setNewDate(post.scheduledDate);
     setNewTime(post.scheduledTime);
+    setDrawer("post");
   };
 
+  const liveSelected =
+    calendarPosts.find((p) => p.id === selectedPost?.id) ?? calendarPosts[0];
+
+  const filteredPosts = calendarPosts.filter((p) => {
+    const okPlatform =
+      platformFilter === "All" || p.platform === platformFilter;
+    const okStatus = statusFilter === "All" || p.status === statusFilter;
+    return okPlatform && okStatus;
+  });
+
   const handleConfirm = () => {
-    if (!selectedPost || !confirmAction || isConfirming) return;
+    if (!liveSelected || !confirmAction || isConfirming) return;
     setIsConfirming(true);
     window.setTimeout(() => {
       if (confirmAction.type === "reschedule") {
-        reschedulePost(selectedPost.id, newDate, newTime);
+        reschedulePost(liveSelected.id, newDate, newTime);
         setToast(
-          `Rescheduled "${selectedPost.title}" to ${newDate} at ${newTime} (${brand.timezone}).`
+          `Rescheduled "${liveSelected.title}" to ${newDate} at ${newTime} (${brand.timezone}).`
         );
-      } else if (confirmAction.type === "retry") {
-        retryFailedPost(selectedPost.id);
-        setToast(
-          `Safe retry queued for "${selectedPost.title}". Preserved draft is now Scheduled.`
-        );
+      } else {
+        retryFailedPost(liveSelected.id);
+        setToast(`Safe retry queued for "${liveSelected.title}".`);
       }
       setIsConfirming(false);
       setConfirmAction(null);
     }, 450);
   };
 
+  const thisWeekCount = calendarPosts.filter(
+    (p) => p.status === "Scheduled" || p.status === "Approved"
+  ).length;
+  const awaitingCount = drafts.filter((d) => d.status === "In Review").length;
+  const publishedCount = calendarPosts.filter(
+    (p) => p.status === "Published"
+  ).length;
+
+  const slot1 = calendarPosts[0];
+  const slot2 = calendarPosts[1];
+  const slot3 = calendarPosts[2];
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Publishing Calendar"
-        description={`Plan and schedule approved posts. All times shown in workspace timezone: ${brand.timezone}.`}
-        stateMode={stateMode}
-        onStateModeChange={setStateMode}
-        actions={
-          <div
-            role="group"
-            aria-label="Calendar view toggle"
-            className="inline-flex rounded-[10px] border border-border-subtle bg-surface p-1"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode("weekly")}
-              className={`px-3 py-1.5 text-sm font-medium rounded-[8px] cursor-pointer ${
-                viewMode === "weekly"
-                  ? "bg-soft-green text-forest font-semibold"
-                  : "text-slate-copy hover:text-forest"
-              }`}
-            >
-              Weekly
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("monthly")}
-              className={`px-3 py-1.5 text-sm font-medium rounded-[8px] cursor-pointer ${
-                viewMode === "monthly"
-                  ? "bg-soft-green text-forest font-semibold"
-                  : "text-slate-copy hover:text-forest"
-              }`}
-            >
-              Monthly
-            </button>
-          </div>
-        }
-      />
-
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
 
-      {stateMode !== "ready" ? (
-        <StatePanel
-          mode={stateMode}
-          title={stateMode === "empty" ? "No scheduled posts" : undefined}
-          message={
-            stateMode === "empty"
-              ? "Approve a draft in Content Studio to schedule it onto your publishing calendar."
-              : undefined
-          }
-          actionLabel="Return to Live Data"
-          onAction={() => setStateMode("ready")}
+      {/* Row 1: 3 Clean KPI Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <KpiCard
+          label="This week"
+          value={pad2(thisWeekCount)}
+          onClick={() => setDrawer("controls")}
         />
-      ) : (
-        <>
-          <Card className="p-4 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <div>
-                <label
-                  htmlFor="cal-platform-filter"
-                  className="block text-xs font-medium text-slate-copy mb-1"
+        <KpiCard
+          label="Awaiting approval"
+          value={pad2(awaitingCount)}
+          href="/content"
+        />
+        <KpiCard
+          label="Published"
+          value={pad2(publishedCount)}
+          onClick={() => setDrawer("controls")}
+        />
+      </section>
+
+      {/* Row 2 & 3: Clean 2x2 Action Cards matching Screen 3 wireframe */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {slot1 && (
+          <ActionCard
+            title="Monday"
+            lines={[
+              `${slot1.title} · ${slot1.scheduledTime}`,
+              `Platform: ${slot1.platform}`,
+              `Status: ${slot1.status}`,
+            ]}
+            actionLabel="View post"
+            onAction={() => openPostDrawer(slot1)}
+          />
+        )}
+
+        {slot2 && (
+          <ActionCard
+            title="Wednesday"
+            lines={[
+              `${slot2.title} · ${slot2.scheduledTime}`,
+              `Platform: ${slot2.platform}`,
+              `Status: ${slot2.status}`,
+            ]}
+            badge={
+              slot2.status === "Failed"
+                ? { label: "Retry needed", tone: "error" }
+                : undefined
+            }
+            actionLabel="Review"
+            onAction={() => openPostDrawer(slot2)}
+          />
+        )}
+
+        {slot3 && (
+          <ActionCard
+            title="Friday"
+            lines={[
+              `${slot3.title} · ${slot3.scheduledTime}`,
+              `Platform: ${slot3.platform}`,
+              `Status: ${slot3.status}`,
+            ]}
+            actionLabel="Edit schedule"
+            onAction={() => openPostDrawer(slot3)}
+          />
+        )}
+
+        <ActionCard
+          title="Calendar controls"
+          lines={[
+            `View: ${viewMode} · Filter: ${platformFilter} / ${statusFilter}`,
+            `Timezone: ${brand.timezone}`,
+            "Confirm before rescheduling",
+          ]}
+          actionLabel="Change view"
+          onAction={() => setDrawer("controls")}
+        />
+      </section>
+
+      {/* Post Detail & Reschedule Drawer */}
+      <SlideDrawer
+        open={drawer === "post"}
+        title={liveSelected?.title ?? "Post schedule"}
+        subtitle={`${liveSelected?.platform} · Timezone: ${brand.timezone}`}
+        onClose={() => setDrawer(null)}
+      >
+        {liveSelected && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between">
+              <StatusBadge
+                label={liveSelected.status}
+                tone={STATUS_TONE[liveSelected.status]}
+              />
+              <span className="text-xs text-muted-copy">
+                Owner: {liveSelected.owner}
+              </span>
+            </div>
+
+            <p className="text-sm text-slate-copy leading-relaxed">
+              {liveSelected.excerpt}
+            </p>
+
+            {liveSelected.status === "Failed" && (
+              <div className="p-4 rounded-[12px] bg-[#FDECEC] border border-[#F4C2C2] space-y-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#9E2A2B]">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  Failed publishing — draft safely preserved
+                </div>
+                <p className="text-xs text-[#9E2A2B]/90">
+                  {liveSelected.failureReason}
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => setConfirmAction({ type: "retry" })}
                 >
-                  Platform
-                </label>
-                <select
-                  id="cal-platform-filter"
-                  value={platformFilter}
-                  onChange={(e) => setPlatformFilter(e.target.value)}
-                  className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
-                >
-                  <option value="All">All Platforms</option>
-                  <option value="LinkedIn">LinkedIn</option>
-                  <option value="X">X</option>
-                  <option value="Blog">Blog</option>
-                  <option value="Newsletter">Newsletter</option>
-                </select>
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Safe retry publish
+                </Button>
               </div>
-              <div>
-                <label
-                  htmlFor="cal-status-filter"
-                  className="block text-xs font-medium text-slate-copy mb-1"
-                >
-                  Status
-                </label>
-                <select
-                  id="cal-status-filter"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
-                >
-                  <option value="All">All Statuses</option>
-                  <option value="Scheduled">Scheduled</option>
-                  <option value="Approved">Approved</option>
-                  <option value="Published">Published</option>
-                  <option value="Failed">Failed</option>
-                </select>
+            )}
+
+            <div className="pt-4 border-t border-border-subtle space-y-3">
+              <h3 className="text-sm font-semibold text-forest">
+                Reschedule ({brand.timezone})
+              </h3>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="cal-date"
+                    className="block text-xs font-medium text-forest mb-1"
+                  >
+                    Date
+                  </label>
+                  <input
+                    id="cal-date"
+                    type="date"
+                    value={newDate}
+                    onChange={(e) => setNewDate(e.target.value)}
+                    className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="cal-time"
+                    className="block text-xs font-medium text-forest mb-1"
+                  >
+                    Time
+                  </label>
+                  <input
+                    id="cal-time"
+                    type="time"
+                    value={newTime}
+                    onChange={(e) => setNewTime(e.target.value)}
+                    className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+                  />
+                </div>
               </div>
-            </div>
-
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-forest bg-soft-green border border-light-green px-3 py-2 rounded-[10px]">
-              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-              Showing {viewMode === "weekly" ? "Dec 1 – Dec 7, 2026" : "December 2026"} · {brand.timezone}
-            </div>
-          </Card>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 space-y-3 min-w-0">
-              {filteredPosts.length === 0 ? (
-                <StatePanel
-                  mode="empty"
-                  title="No posts match these filters"
-                  message="Try clearing your platform or status filter to view all scheduled items."
-                  actionLabel="Reset Filters"
-                  onAction={() => {
-                    setPlatformFilter("All");
-                    setStatusFilter("All");
-                  }}
-                />
-              ) : (
-                filteredPosts.map((post) => {
-                  const active = post.id === selectedPost?.id;
-                  return (
-                    <button
-                      key={post.id}
-                      type="button"
-                      onClick={() => selectPost(post)}
-                      className={`w-full text-left p-4 rounded-[14px] border transition-colors cursor-pointer ${
-                        active
-                          ? "bg-soft-green border-light-green"
-                          : "bg-surface border-border-subtle hover:border-light-green"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-forest bg-offwhite border border-border-subtle px-2 py-0.5 rounded-md">
-                              {post.platform}
-                            </span>
-                            <StatusBadge
-                              label={post.status}
-                              tone={STATUS_TONE[post.status]}
-                            />
-                          </div>
-                          <h3 className="text-base font-semibold text-forest">
-                            {post.title}
-                          </h3>
-                        </div>
-                        <div className="text-right text-xs text-slate-copy">
-                          <div className="font-semibold text-forest">
-                            {post.scheduledDate}
-                          </div>
-                          <div>{post.scheduledTime}</div>
-                        </div>
-                      </div>
-                      <p className="text-xs text-slate-copy mt-2 line-clamp-2">
-                        {post.excerpt}
-                      </p>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="lg:col-span-5 min-w-0">
-              {selectedPost && (
-                <Card className="p-4 sm:p-6 space-y-5 min-w-0">
-                  <div className="flex items-start justify-between gap-2 pb-4 border-b border-border-subtle">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <StatusBadge
-                          label={selectedPost.status}
-                          tone={STATUS_TONE[selectedPost.status]}
-                        />
-                        <span className="text-xs text-muted-copy">
-                          {selectedPost.platform} · Owner: {selectedPost.owner}
-                        </span>
-                      </div>
-                      <h2 className="text-lg font-semibold text-forest mt-2">
-                        {selectedPost.title}
-                      </h2>
-                    </div>
-                  </div>
-
-                  <p className="text-sm text-slate-copy leading-relaxed">
-                    {selectedPost.excerpt}
-                  </p>
-
-                  {selectedPost.status === "Failed" && (
-                    <div className="p-4 rounded-[12px] bg-[#FDECEC] border border-[#F4C2C2] space-y-3">
-                      <div className="flex items-start gap-2 text-sm font-semibold text-[#9E2A2B]">
-                        <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-                        <span>Publishing failed — draft safely preserved</span>
-                      </div>
-                      <p className="text-xs text-[#9E2A2B]/90">
-                        {selectedPost.failureReason}
-                      </p>
-                      <Button
-                        size="sm"
-                        onClick={() => setConfirmAction({ type: "retry" })}
-                      >
-                        <RefreshCw className="w-4 h-4" />
-                        Safe Retry Publish
-                      </Button>
-                    </div>
-                  )}
-
-                  <div className="pt-4 border-t border-border-subtle space-y-3">
-                    <h3 className="text-sm font-semibold text-forest flex items-center gap-2">
-                      <CalendarDays className="w-4 h-4" />
-                      Reschedule Post ({brand.timezone})
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="resched-date"
-                          className="block text-xs font-medium text-forest mb-1"
-                        >
-                          Date
-                        </label>
-                        <input
-                          id="resched-date"
-                          type="date"
-                          value={newDate}
-                          onChange={(e) => setNewDate(e.target.value)}
-                          className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="resched-time"
-                          className="block text-xs font-medium text-forest mb-1"
-                        >
-                          Time
-                        </label>
-                        <input
-                          id="resched-time"
-                          type="time"
-                          value={newTime}
-                          onChange={(e) => setNewTime(e.target.value)}
-                          className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
-                        />
-                      </div>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      className="w-full"
-                      onClick={() => setConfirmAction({ type: "reschedule" })}
-                    >
-                      Reschedule (Requires Confirmation)
-                    </Button>
-                  </div>
-                </Card>
-              )}
+              <Button
+                className="w-full"
+                onClick={() => setConfirmAction({ type: "reschedule" })}
+              >
+                Reschedule post
+              </Button>
             </div>
           </div>
-        </>
-      )}
+        )}
+      </SlideDrawer>
+
+      {/* Calendar Controls & Full Schedule Drawer */}
+      <SlideDrawer
+        open={drawer === "controls"}
+        title="Calendar view & filters"
+        subtitle={`Workspace timezone: ${brand.timezone}`}
+        onClose={() => setDrawer(null)}
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label
+                htmlFor="cal-view"
+                className="block text-xs font-medium text-forest mb-1"
+              >
+                View
+              </label>
+              <select
+                id="cal-view"
+                value={viewMode}
+                onChange={(e) =>
+                  setViewMode(e.target.value as "Weekly" | "Monthly")
+                }
+                className="w-full min-h-[38px] px-2.5 rounded-[10px] border border-border-subtle text-sm text-forest"
+              >
+                <option value="Weekly">Weekly</option>
+                <option value="Monthly">Monthly</option>
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="cal-plat"
+                className="block text-xs font-medium text-forest mb-1"
+              >
+                Platform
+              </label>
+              <select
+                id="cal-plat"
+                value={platformFilter}
+                onChange={(e) => setPlatformFilter(e.target.value)}
+                className="w-full min-h-[38px] px-2.5 rounded-[10px] border border-border-subtle text-sm text-forest"
+              >
+                <option value="All">All</option>
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="X">X</option>
+                <option value="Blog">Blog</option>
+                <option value="Newsletter">Newsletter</option>
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="cal-stat"
+                className="block text-xs font-medium text-forest mb-1"
+              >
+                Status
+              </label>
+              <select
+                id="cal-stat"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full min-h-[38px] px-2.5 rounded-[10px] border border-border-subtle text-sm text-forest"
+              >
+                <option value="All">All</option>
+                <option value="Scheduled">Scheduled</option>
+                <option value="Approved">Approved</option>
+                <option value="Published">Published</option>
+                <option value="Failed">Failed</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 pt-2">
+            {filteredPosts.map((post) => (
+              <button
+                key={post.id}
+                type="button"
+                onClick={() => openPostDrawer(post)}
+                className="w-full text-left p-3.5 rounded-[10px] border border-border-subtle hover:bg-soft-green transition-colors cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-forest truncate">
+                    {post.title}
+                  </span>
+                  <StatusBadge
+                    label={post.status}
+                    tone={STATUS_TONE[post.status]}
+                  />
+                </div>
+                <p className="text-xs text-muted-copy mt-1">
+                  {post.platform} · {post.scheduledDate} at {post.scheduledTime}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      </SlideDrawer>
 
       <ConfirmModal
         open={confirmAction !== null}
         loading={isConfirming}
         title={
           confirmAction?.type === "retry"
-            ? "Confirm Safe Retry"
-            : "Confirm Reschedule"
+            ? "Confirm safe retry"
+            : "Confirm reschedule"
         }
         description={
           confirmAction?.type === "retry"
-            ? `Re-queue "${selectedPost?.title}" for publishing using the preserved draft?`
-            : `Move "${selectedPost?.title}" to ${newDate} at ${newTime} (${brand.timezone})?`
+            ? `Re-queue "${liveSelected?.title}" from its preserved draft?`
+            : `Move "${liveSelected?.title}" to ${newDate} at ${newTime} (${brand.timezone})?`
         }
         confirmLabel={
-          confirmAction?.type === "retry"
-            ? "Queue Safe Retry"
-            : "Confirm Reschedule"
+          confirmAction?.type === "retry" ? "Safe retry" : "Confirm reschedule"
         }
         onConfirm={handleConfirm}
         onCancel={() => setConfirmAction(null)}

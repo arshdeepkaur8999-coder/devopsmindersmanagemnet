@@ -27,17 +27,20 @@ export function Button({
   loadingText?: string;
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 font-medium rounded-[10px] transition-all duration-150 ease-out hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100";
+    "inline-flex items-center justify-center gap-2 font-semibold rounded-[10px] transition-all duration-150 ease-out hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100";
   const sizes =
-    size === "sm" ? "min-h-[36px] px-3.5 text-sm" : "min-h-[42px] px-4 text-sm";
+    size === "sm"
+      ? "min-h-[36px] px-4 text-xs"
+      : "min-h-[40px] px-5 text-sm";
   const variants = {
     primary:
-      "bg-lemon text-forest hover:bg-lemon-hover border border-[#c7dc37] font-semibold shadow-xs hover:shadow-sm",
+      "bg-lemon text-forest hover:bg-lemon-hover border border-[#cbe03b] shadow-2xs hover:shadow-sm",
     secondary:
-      "bg-surface text-forest hover:bg-soft-green border border-border-subtle shadow-2xs hover:shadow-xs",
+      "bg-surface text-forest hover:bg-soft-green border border-border-subtle font-medium",
     danger:
       "bg-[#FDECEC] text-[#9E2A2B] hover:bg-[#fbdada] border border-[#F4C2C2]",
-    ghost: "bg-transparent text-slate-copy hover:bg-soft-green hover:text-forest",
+    ghost:
+      "bg-transparent text-slate-copy hover:bg-soft-green hover:text-forest font-medium",
   };
 
   return (
@@ -93,62 +96,45 @@ export function StatusBadge({
       "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-text)] border-[var(--status-neutral-border)]",
   };
 
-  const dots: Record<StatusTone, string> = {
-    success: "bg-[#1B5E3A]",
-    warning: "bg-[#B7791F]",
-    error: "bg-[#9E2A2B]",
-    neutral: "bg-[#617168]",
-  };
-
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border whitespace-nowrap shrink-0 ${styles[tone]}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full border whitespace-nowrap shrink-0 ${styles[tone]}`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dots[tone]}`} aria-hidden="true" />
       {label}
     </span>
   );
 }
 
+/** Exact wireframe KPI card: slate label, soft-lemon top-right accent square, big forest number, muted caption */
 export function KpiCard({
   label,
   value,
-  caption,
+  caption = "Current workspace",
   href,
-  tone,
+  onClick,
 }: {
   label: string;
   value: string;
-  caption: string;
+  caption?: string;
   href?: string;
-  tone?: StatusTone;
+  onClick?: () => void;
 }) {
   const inner = (
-    <Card className="p-4 sm:p-5 h-full min-w-0 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#BFE6C7] hover:shadow-[0_6px_20px_rgba(36,71,53,0.08)] flex flex-col justify-between gap-3">
-      <div className="flex items-start justify-between gap-2 min-w-0">
-        <span className="text-xs sm:text-sm font-medium text-slate-copy break-words min-w-0">
+    <Card className="p-5 h-full min-w-0 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#BFE6C7] hover:shadow-[0_6px_18px_rgba(36,71,53,0.07)] flex flex-col justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-sm font-medium text-slate-copy break-words">
           {label}
         </span>
-        {tone && (
-          <StatusBadge
-            label={
-              tone === "success"
-                ? "Healthy"
-                : tone === "warning"
-                  ? "Attention"
-                  : tone === "error"
-                    ? "Action Needed"
-                    : "Synced"
-            }
-            tone={tone}
-          />
-        )}
+        <span
+          aria-hidden="true"
+          className="w-7 h-7 rounded-[8px] bg-[#F2F7D9] border border-[#E5EEBE] shrink-0"
+        />
       </div>
-      <div className="min-w-0">
-        <div className="text-2xl sm:text-[28px] lg:text-3xl font-semibold tracking-tight text-forest break-words leading-tight">
+      <div>
+        <div className="text-[30px] sm:text-[34px] font-bold tracking-tight text-forest leading-tight break-words">
           {value}
         </div>
-        <p className="text-xs text-muted-copy mt-1 break-words">{caption}</p>
+        <p className="text-xs text-muted-copy mt-1">{caption}</p>
       </div>
     </Card>
   );
@@ -160,51 +146,117 @@ export function KpiCard({
       </Link>
     );
   }
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="block w-full text-left rounded-[14px] cursor-pointer"
+      >
+        {inner}
+      </button>
+    );
+  }
   return inner;
 }
 
-export function PageHeader({
+/** Exact wireframe 2x2 Action Card: Forest heading, concise lines, bottom-right Lemon Yellow button */
+export function ActionCard({
   title,
-  description,
-  actions,
-  stateMode,
-  onStateModeChange,
+  lines,
+  actionLabel,
+  onAction,
+  href,
+  badge,
 }: {
   title: string;
-  description: string;
-  actions?: React.ReactNode;
-  stateMode?: ScreenStateMode;
-  onStateModeChange?: (mode: ScreenStateMode) => void;
+  lines: string[];
+  actionLabel: string;
+  onAction?: () => void;
+  href?: string;
+  badge?: { label: string; tone?: StatusTone };
 }) {
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between pb-5 sm:pb-6 border-b border-border-subtle min-w-0">
-      <div className="min-w-0 flex-1">
-        <h1 className="text-2xl sm:text-[28px] lg:text-[32px] font-semibold tracking-tight text-forest leading-tight break-words">
-          {title}
-        </h1>
-        <p className="text-sm sm:text-[15px] text-slate-copy mt-1.5 max-w-2xl leading-relaxed break-words">
-          {description}
-        </p>
+    <Card className="p-6 flex flex-col justify-between min-h-[210px] gap-6 min-w-0">
+      <div className="space-y-3 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[19px] font-semibold text-forest tracking-tight break-words">
+            {title}
+          </h2>
+          {badge && <StatusBadge label={badge.label} tone={badge.tone} />}
+        </div>
+        <ul className="space-y-2 text-sm text-slate-copy leading-relaxed">
+          {lines.map((line, idx) => (
+            <li key={idx} className="break-words">
+              {line}
+            </li>
+          ))}
+        </ul>
       </div>
-      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 shrink-0">
-        {stateMode && onStateModeChange && (
-          <label className="inline-flex items-center justify-between sm:justify-start gap-2 text-xs text-slate-copy bg-surface border border-border-subtle rounded-[10px] px-3 min-h-[42px]">
-            <span className="font-medium shrink-0">Preview state:</span>
-            <select
-              aria-label="Preview screen state"
-              value={stateMode}
-              onChange={(e) => onStateModeChange(e.target.value as ScreenStateMode)}
-              className="bg-transparent text-forest font-medium focus:outline-none cursor-pointer"
-            >
-              <option value="ready">Live Data</option>
-              <option value="loading">Loading</option>
-              <option value="empty">Empty</option>
-              <option value="error">Error</option>
-              <option value="permission-denied">No Access</option>
-            </select>
-          </label>
+
+      <div className="flex justify-end">
+        {href ? (
+          <Link href={href}>
+            <Button size="sm" className="min-w-[118px]">
+              {actionLabel}
+            </Button>
+          </Link>
+        ) : (
+          <Button size="sm" className="min-w-[118px]" onClick={onAction}>
+            {actionLabel}
+          </Button>
         )}
-        {actions}
+      </div>
+    </Card>
+  );
+}
+
+/** Clean Slide-Over Drawer so main screens stay minimal while full interactive flows work smoothly */
+export function SlideDrawer({
+  open,
+  title,
+  subtitle,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  if (!open) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      className="fixed inset-0 z-50 flex justify-end bg-[#244735]/25 backdrop-blur-[1px]"
+    >
+      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div className="animate-modal-in relative z-10 w-full max-w-xl bg-surface border-l border-border-subtle h-full flex flex-col shadow-xl">
+        <div className="px-6 py-5 border-b border-border-subtle flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-forest break-words">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="text-xs text-slate-copy mt-0.5 break-words">
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close panel"
+            className="p-1.5 rounded-lg text-slate-copy hover:bg-soft-green hover:text-forest cursor-pointer shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-6 space-y-5">{children}</div>
       </div>
     </div>
   );
@@ -231,7 +283,7 @@ export function StatePanel({
           {title ?? "Loading workspace data..."}
         </p>
         <p className="text-sm text-slate-copy max-w-md">
-          {message ?? "Fetching the latest records from your connected services."}
+          {message ?? "Fetching the latest records from your workspace."}
         </p>
       </Card>
     );
@@ -247,7 +299,7 @@ export function StatePanel({
           {title ?? "Nothing here yet"}
         </p>
         <p className="text-sm text-slate-copy max-w-md">
-          {message ?? "Create your first item to get started in this module."}
+          {message ?? "Create your first item to get started."}
         </p>
         {actionLabel && onAction && (
           <Button onClick={onAction} className="mt-1">
@@ -269,7 +321,7 @@ export function StatePanel({
         </p>
         <p className="text-sm text-slate-copy max-w-md">
           {message ??
-            "Your current role does not have access to this module. Contact your workspace administrator to request access."}
+            "Your current role does not have access to this module."}
         </p>
         {actionLabel && onAction && (
           <Button variant="secondary" onClick={onAction} className="mt-1">
@@ -289,8 +341,7 @@ export function StatePanel({
         {title ?? "Unable to load this view"}
       </p>
       <p className="text-sm text-slate-copy max-w-md">
-        {message ??
-          "We could not reach the backend API. Your local drafts are safe — please try again."}
+        {message ?? "Please try again."}
       </p>
       {actionLabel && onAction && (
         <Button variant="secondary" onClick={onAction} className="mt-1">
@@ -327,7 +378,7 @@ export function ConfirmModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#244735]/30 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#244735]/30 p-4 backdrop-blur-[1px]"
     >
       <Card className="animate-modal-in w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-lg">
         <div className="flex items-start justify-between gap-4 min-w-0">
