@@ -117,9 +117,9 @@ export default function SettingsPage() {
         <ActionCard
           title="Brand identity"
           lines={[
-            `Company: ${brand.companyName} · Logo & palette active`,
-            "Services, audience and tone",
-            `Default CTA & TZ: ${brand.timezone}`,
+            `Company: ${brand.companyName} · TZ: ${brand.timezone}`,
+            `Audience: ${brand.primaryAudience}`,
+            `Default CTA: ${brand.defaultCta}`,
           ]}
           actionLabel="Edit brand"
           onAction={() => {
