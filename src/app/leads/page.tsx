@@ -41,6 +41,7 @@ export default function LeadsCrmPage() {
     if (!selectedLead || !followUpNote.trim()) return;
     completeLeadFollowUp(selectedLead.id, followUpNote.trim());
     setFollowUpNote("");
+    setDrawer(null);
     setToast(`Recorded follow-up notes for ${selectedLead.name}.`);
   };
 
@@ -48,6 +49,7 @@ export default function LeadsCrmPage() {
     if (!selectedLead) return;
     approveLeadOutreach(selectedLead.id);
     setConfirmOutreachOpen(false);
+    setDrawer(null);
     setToast(`Outreach draft approved for ${selectedLead.name}.`);
   };
 
@@ -191,6 +193,7 @@ export default function LeadsCrmPage() {
                 value={selectedLead.stage}
                 onChange={(e) => {
                   updateLeadStage(selectedLead.id, e.target.value as LeadStage);
+                  setDrawer(null);
                   setToast(
                     `Updated ${selectedLead.name} stage → ${e.target.value}.`
                   );

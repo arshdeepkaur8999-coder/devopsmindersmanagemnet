@@ -63,6 +63,7 @@ export default function AnalyticsPage() {
     a.download = `growthos-analytics-${dateRange}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    setDrawer(null);
     setToast(`Downloaded growthos-analytics-${dateRange}.csv.`);
   };
 

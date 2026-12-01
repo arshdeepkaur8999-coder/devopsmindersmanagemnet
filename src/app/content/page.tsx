@@ -141,24 +141,28 @@ export default function ContentStudioPage() {
   const handleSave = () => {
     if (!activeDraft) return;
     setToast(`Saved edits to "${activeDraft.title}".`);
+    setDrawer(null);
   };
 
   const handleSubmitForApproval = () => {
     if (!activeDraft) return;
     updateDraft(activeDraft.id, { status: "In Review" });
     setToast("Submitted for approval. Publishing remains locked until approved.");
+    setDrawer(null);
   };
 
   const handleApprove = () => {
     if (!activeDraft) return;
     updateDraft(activeDraft.id, { status: "Approved" });
     setToast("Draft approved. Publish is now unlocked.");
+    setDrawer(null);
   };
 
   const handleConfirmPublish = () => {
     if (!activeDraft) return;
     publishDraft(activeDraft.id);
     setConfirmPublishOpen(false);
+    setDrawer(null);
     setToast(`Published "${activeDraft.title}" to ${activeDraft.platform}.`);
   };
 

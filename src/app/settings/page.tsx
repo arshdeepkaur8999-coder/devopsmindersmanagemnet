@@ -43,19 +43,22 @@ export default function SettingsPage() {
 
   const handleOAuthConnect = (item: IntegrationItem) => {
     connectIntegration(item.id);
+    setDrawer(null);
     setToast(`Connected ${item.name} via backend OAuth. Analytics updated.`);
   };
 
   const handleConfirmDisconnect = () => {
     if (!disconnectTarget) return;
     disconnectIntegration(disconnectTarget.id);
-    setToast(`Disconnected ${disconnectTarget.name}.`);
     setDisconnectTarget(null);
+    setDrawer(null);
+    setToast(`Disconnected ${disconnectTarget.name}.`);
   };
 
   const handleSaveBrand = (e: React.FormEvent) => {
     e.preventDefault();
     updateBrandProfile(brandForm);
+    setDrawer(null);
     setToast("Brand profile saved and applied across workspace.");
   };
 

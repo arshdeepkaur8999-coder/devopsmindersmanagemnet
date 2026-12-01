@@ -140,6 +140,7 @@ export default function MarketResearchPage() {
       }
       setIsConverting(false);
       setConfirmConvert(null);
+      setDrawer(null);
     }, 450);
     timersRef.current.push(t);
   };

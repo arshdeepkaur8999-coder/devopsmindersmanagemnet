@@ -86,6 +86,7 @@ export default function PublishingCalendarPage() {
       setToast(`Safe retry queued for "${liveSelected.title}".`);
     }
     setConfirmAction(null);
+    setDrawer(null);
   };
 
   const thisWeekCount = calendarPosts.filter(
@@ -214,6 +215,7 @@ export default function PublishingCalendarPage() {
                   onClick={() => {
                     updateDraft(draft.id, { status: "Approved" });
                     setToast(`Approved "${draft.title}" for scheduling.`);
+                    setDrawer(null);
                   }}
                 >
                   Approve draft
