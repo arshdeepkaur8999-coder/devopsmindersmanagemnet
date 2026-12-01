@@ -34,7 +34,7 @@ export default function LeadsCrmPage() {
   const qualifiedCount = leads.filter(
     (l) => l.stage === "Qualified" || l.stage === "Proposal" || l.stage === "Won"
   ).length;
-  const followUpsDue = leads.filter((l) => l.overdue).length || leads.length;
+  const followUpsDue = leads.filter((l) => l.overdue).length;
 
   const handleCompleteFollowUp = (e: React.FormEvent) => {
     e.preventDefault();

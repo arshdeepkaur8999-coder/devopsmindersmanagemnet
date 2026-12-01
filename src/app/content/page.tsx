@@ -43,7 +43,7 @@ export default function ContentStudioPage() {
     useWorkspace();
 
   const [drawer, setDrawer] = useState<
-    null | "generate" | "edit" | "voice" | "checklist"
+    null | "generate" | "edit" | "voice" | "checklist" | "scheduled"
   >(null);
   const [selectedId, setSelectedId] = useState<string>(drafts[0]?.id ?? "");
 
@@ -67,9 +67,8 @@ export default function ContentStudioPage() {
 
   const draftCount = drafts.filter((d) => d.status === "Draft").length;
   const awaitingCount = drafts.filter((d) => d.status === "In Review").length;
-  const scheduledCount = calendarPosts.filter(
-    (p) => p.status === "Scheduled"
-  ).length;
+  const scheduledPosts = calendarPosts.filter((p) => p.status === "Scheduled");
+  const scheduledCount = scheduledPosts.length;
 
   const clearTimers = () => {
     timersRef.current.forEach((id) => {
@@ -176,17 +175,25 @@ export default function ContentStudioPage() {
         <KpiCard
           label="Drafts"
           value={pad2(draftCount)}
-          onClick={() => setDrawer("edit")}
+          onClick={() => {
+            const firstDraft = drafts.find((d) => d.status === "Draft");
+            if (firstDraft) setSelectedId(firstDraft.id);
+            setDrawer("edit");
+          }}
         />
         <KpiCard
           label="Awaiting approval"
           value={pad2(awaitingCount)}
-          onClick={() => setDrawer("edit")}
+          onClick={() => {
+            const firstReview = drafts.find((d) => d.status === "In Review");
+            if (firstReview) setSelectedId(firstReview.id);
+            setDrawer("edit");
+          }}
         />
         <KpiCard
           label="Scheduled"
           value={pad2(scheduledCount)}
-          href="/calendar"
+          onClick={() => setDrawer("scheduled")}
         />
       </section>
 
@@ -588,6 +595,39 @@ export default function ContentStudioPage() {
             </li>
           ))}
         </ul>
+      </SlideDrawer>
+
+      {/* Scheduled Posts Drawer (stays on Content Studio) */}
+      <SlideDrawer
+        open={drawer === "scheduled"}
+        title="Scheduled posts"
+        subtitle="Approved content currently queued on your Publishing Calendar."
+        onClose={() => setDrawer(null)}
+      >
+        <div className="space-y-2.5">
+          {scheduledPosts.length === 0 ? (
+            <p className="text-sm text-slate-copy">
+              No posts are currently scheduled.
+            </p>
+          ) : (
+            scheduledPosts.map((post) => (
+              <div
+                key={post.id}
+                className="p-4 rounded-[12px] border border-border-subtle space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-forest">
+                    {post.title}
+                  </span>
+                  <StatusBadge label={post.status} tone="neutral" />
+                </div>
+                <p className="text-xs text-muted-copy">
+                  {post.platform} · {post.scheduledDate} at {post.scheduledTime}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
       </SlideDrawer>
 
       <ConfirmModal

@@ -27,14 +27,22 @@ const STATUS_TONE: Record<
 };
 
 export default function PublishingCalendarPage() {
-  const { calendarPosts, drafts, brand, reschedulePost, retryFailedPost } =
-    useWorkspace();
+  const {
+    calendarPosts,
+    drafts,
+    brand,
+    reschedulePost,
+    retryFailedPost,
+    updateDraft,
+  } = useWorkspace();
 
   const [viewMode, setViewMode] = useState<"Weekly" | "Monthly">("Weekly");
   const [platformFilter, setPlatformFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
 
-  const [drawer, setDrawer] = useState<null | "post" | "controls">(null);
+  const [drawer, setDrawer] = useState<
+    null | "post" | "controls" | "awaiting"
+  >(null);
   const [selectedPost, setSelectedPost] = useState<CalendarPost | null>(
     calendarPosts[0] ?? null
   );
@@ -83,7 +91,8 @@ export default function PublishingCalendarPage() {
   const thisWeekCount = calendarPosts.filter(
     (p) => p.status === "Scheduled" || p.status === "Approved"
   ).length;
-  const awaitingCount = drafts.filter((d) => d.status === "In Review").length;
+  const awaitingDrafts = drafts.filter((d) => d.status === "In Review");
+  const awaitingCount = awaitingDrafts.length;
   const publishedCount = calendarPosts.filter(
     (p) => p.status === "Published"
   ).length;
@@ -106,7 +115,7 @@ export default function PublishingCalendarPage() {
         <KpiCard
           label="Awaiting approval"
           value={pad2(awaitingCount)}
-          href="/content"
+          onClick={() => setDrawer("awaiting")}
         />
         <KpiCard
           label="Published"
@@ -172,6 +181,48 @@ export default function PublishingCalendarPage() {
           onAction={() => setDrawer("controls")}
         />
       </section>
+
+      {/* Awaiting Approval Drawer (stays on Calendar, lets you approve directly) */}
+      <SlideDrawer
+        open={drawer === "awaiting"}
+        title="Drafts awaiting approval"
+        subtitle="Approve drafts before they can be scheduled on the calendar."
+        onClose={() => setDrawer(null)}
+      >
+        <div className="space-y-3">
+          {awaitingDrafts.length === 0 ? (
+            <p className="text-sm text-slate-copy">
+              No drafts are currently awaiting approval.
+            </p>
+          ) : (
+            awaitingDrafts.map((draft) => (
+              <div
+                key={draft.id}
+                className="p-4 rounded-[12px] border border-border-subtle space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-forest">
+                    {draft.title}
+                  </span>
+                  <StatusBadge label={draft.status} tone="warning" />
+                </div>
+                <p className="text-xs text-slate-copy">
+                  {draft.platform} · {draft.format} · Updated {draft.updatedAt}
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    updateDraft(draft.id, { status: "Approved" });
+                    setToast(`Approved "${draft.title}" for scheduling.`);
+                  }}
+                >
+                  Approve draft
+                </Button>
+              </div>
+            ))
+          )}
+        </div>
+      </SlideDrawer>
 
       {/* Post Detail & Reschedule Drawer */}
       <SlideDrawer

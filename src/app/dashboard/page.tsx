@@ -23,7 +23,9 @@ export default function DashboardPage() {
     integrations,
     activity,
   } = useWorkspace();
-  const [drawer, setDrawer] = useState<null | "tasks" | "activity">(null);
+  const [drawer, setDrawer] = useState<null | "tasks" | "activity" | "quick">(
+    null
+  );
 
   const draftsInReview = drafts.filter(
     (d) => d.status === "Draft" || d.status === "In Review"
@@ -56,7 +58,7 @@ export default function DashboardPage() {
         />
         <KpiCard
           label="Follow-ups due"
-          value={pad2(overdueLeads.length || leads.length)}
+          value={pad2(overdueLeads.length)}
           href="/leads"
         />
       </section>
@@ -104,7 +106,7 @@ export default function DashboardPage() {
             "Add a potential customer",
           ]}
           actionLabel="Create"
-          href="/content"
+          onAction={() => setDrawer("quick")}
         />
       </section>
 
@@ -217,6 +219,53 @@ export default function DashboardPage() {
             </li>
           ))}
         </ul>
+      </SlideDrawer>
+
+      {/* Quick Actions Drawer */}
+      <SlideDrawer
+        open={drawer === "quick"}
+        title="Quick actions"
+        subtitle="Choose a module to create new work."
+        onClose={() => setDrawer(null)}
+      >
+        <div className="space-y-3">
+          <Link
+            href="/content"
+            onClick={() => setDrawer(null)}
+            className="block p-4 rounded-[12px] border border-border-subtle hover:bg-soft-green transition-colors"
+          >
+            <div className="text-sm font-semibold text-forest">
+              Generate a social post
+            </div>
+            <p className="text-xs text-slate-copy mt-1">
+              Open Content Studio to create and review a new draft.
+            </p>
+          </Link>
+          <Link
+            href="/research"
+            onClick={() => setDrawer(null)}
+            className="block p-4 rounded-[12px] border border-border-subtle hover:bg-soft-green transition-colors"
+          >
+            <div className="text-sm font-semibold text-forest">
+              Research a target industry
+            </div>
+            <p className="text-xs text-slate-copy mt-1">
+              Open Market Research to gather sourced evidence and recommendations.
+            </p>
+          </Link>
+          <Link
+            href="/leads"
+            onClick={() => setDrawer(null)}
+            className="block p-4 rounded-[12px] border border-border-subtle hover:bg-soft-green transition-colors"
+          >
+            <div className="text-sm font-semibold text-forest">
+              Add a potential customer
+            </div>
+            <p className="text-xs text-slate-copy mt-1">
+              Open Leads &amp; CRM to manage prospects and follow-ups.
+            </p>
+          </Link>
+        </div>
       </SlideDrawer>
     </div>
   );
