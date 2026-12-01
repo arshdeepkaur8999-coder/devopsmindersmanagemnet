@@ -137,8 +137,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Clean Minimal Top Bar matching wireframe: Page Title left, Search / Help / AK right */}
-        <header className="h-[72px] bg-surface border-b border-border-subtle px-4 sm:px-8 flex items-center justify-between gap-4 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-16 sm:h-[72px] bg-surface border-b border-border-subtle px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -147,18 +147,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <h1 className="text-[22px] sm:text-[28px] font-bold tracking-tight text-forest truncate">
+            <h1 className="text-[18px] sm:text-[26px] font-bold tracking-tight text-forest truncate">
               {currentNav.title}
             </h1>
           </div>
 
-          <div className="flex items-center gap-4 sm:gap-6 text-sm text-slate-copy shrink-0">
+          <div className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm text-slate-copy shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hover:text-forest transition-colors cursor-pointer"
+              className="hover:text-forest transition-colors cursor-pointer inline-flex items-center gap-1"
             >
-              Search
+              <Search className="w-3.5 h-3.5 sm:hidden" aria-hidden="true" />
+              <span>Search</span>
             </button>
             <button
               type="button"
@@ -207,49 +208,66 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           role="dialog"
           aria-modal="true"
           aria-label="Quick navigation search"
-          className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-[#244735]/25 p-4"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setSearchOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 bg-[#244735]/25 p-3 sm:p-4"
         >
           <div
             className="fixed inset-0"
             onClick={() => setSearchOpen(false)}
             aria-hidden="true"
           />
-          <div className="animate-modal-in relative z-10 w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-xl overflow-hidden">
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border-subtle">
-              <Search className="w-4 h-4 text-muted-copy shrink-0" />
-              <input
-                type="text"
-                autoFocus
-                placeholder="Jump to a screen (e.g. Content, Leads, Analytics)..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-sm text-forest bg-transparent border-0 focus:outline-none focus:shadow-none hover:shadow-none"
-              />
+          <div className="relative z-10 w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-xl overflow-hidden">
+            <div className="p-3 border-b border-border-subtle flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search
+                  className="w-4 h-4 text-muted-copy absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  autoFocus
+                  placeholder="Search pages (e.g. Content, Leads, Analytics)..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full min-h-[40px] pl-9 pr-3 rounded-[10px] border border-border-subtle bg-offwhite/70 text-sm text-forest placeholder:text-muted-copy"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
-                className="p-1 text-slate-copy hover:text-forest cursor-pointer"
+                className="p-2 rounded-lg text-slate-copy hover:bg-soft-green hover:text-forest cursor-pointer shrink-0"
                 aria-label="Close search"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <ul className="p-2 max-h-72 overflow-y-auto">
-              {filteredNav.map((item) => (
-                <li key={item.label}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchOpen(false);
-                      setSearchQuery("");
-                      router.push(item.href);
-                    }}
-                    className="w-full text-left px-3 py-2.5 rounded-[8px] text-sm text-forest hover:bg-soft-green cursor-pointer transition-colors"
-                  >
-                    {item.label}
-                  </button>
+            <ul className="p-2 max-h-72 overflow-y-auto space-y-0.5">
+              {filteredNav.length === 0 ? (
+                <li className="px-3 py-4 text-center text-xs text-muted-copy">
+                  No matching screens found for &ldquo;{searchQuery}&rdquo;
                 </li>
-              ))}
+              ) : (
+                filteredNav.map((item) => (
+                  <li key={item.href}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchOpen(false);
+                        setSearchQuery("");
+                        router.push(item.href);
+                      }}
+                      className="w-full text-left px-3 py-2.5 rounded-[8px] text-sm text-forest hover:bg-soft-green cursor-pointer transition-colors flex items-center justify-between"
+                    >
+                      <span className="font-medium">{item.label}</span>
+                      <span className="text-[11px] text-muted-copy">
+                        {item.href}
+                      </span>
+                    </button>
+                  </li>
+                ))
+              )}
             </ul>
           </div>
         </div>

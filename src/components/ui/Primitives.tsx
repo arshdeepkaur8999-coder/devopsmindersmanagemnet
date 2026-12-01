@@ -177,15 +177,15 @@ export function ActionCard({
   badge?: { label: string; tone?: StatusTone };
 }) {
   return (
-    <Card className="p-6 flex flex-col justify-between min-h-[210px] gap-6 min-w-0">
-      <div className="space-y-3 min-w-0">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[19px] font-semibold text-forest tracking-tight break-words">
+    <Card className="p-5 sm:p-6 flex flex-col justify-between min-h-[175px] sm:min-h-[210px] gap-5 sm:gap-6 min-w-0">
+      <div className="space-y-2.5 sm:space-y-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[18px] sm:text-[19px] font-semibold text-forest tracking-tight break-words">
             {title}
           </h2>
           {badge && <StatusBadge label={badge.label} tone={badge.tone} />}
         </div>
-        <ul className="space-y-2 text-sm text-slate-copy leading-relaxed">
+        <ul className="space-y-1.5 sm:space-y-2 text-sm text-slate-copy leading-relaxed">
           {lines.map((line, idx) => (
             <li key={idx} className="break-words">
               {line}
@@ -194,15 +194,19 @@ export function ActionCard({
         </ul>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex sm:justify-end">
         {href ? (
-          <Link href={href}>
-            <Button size="sm" className="min-w-[118px]">
+          <Link href={href} className="w-full sm:w-auto">
+            <Button size="sm" className="w-full sm:w-auto min-w-[118px]">
               {actionLabel}
             </Button>
           </Link>
         ) : (
-          <Button size="sm" className="min-w-[118px]" onClick={onAction}>
+          <Button
+            size="sm"
+            className="w-full sm:w-auto min-w-[118px]"
+            onClick={onAction}
+          >
             {actionLabel}
           </Button>
         )}
@@ -235,10 +239,10 @@ export function SlideDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-[#244735]/25"
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-      <div className="relative z-10 w-full max-w-xl bg-surface border-l border-border-subtle h-full flex flex-col shadow-xl">
-        <div className="px-6 py-5 border-b border-border-subtle flex items-start justify-between gap-4">
+      <div className="relative z-10 w-full max-w-full sm:max-w-xl bg-surface border-l border-border-subtle h-full flex flex-col shadow-xl">
+        <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-border-subtle flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-forest break-words">
+            <h2 className="text-base sm:text-lg font-semibold text-forest break-words">
               {title}
             </h2>
             {subtitle && (
@@ -256,7 +260,7 @@ export function SlideDrawer({
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">{children}</div>
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">{children}</div>
       </div>
     </div>
   );

@@ -195,7 +195,7 @@ export default function AnalyticsPage() {
                     tone={p.connected ? "success" : "neutral"}
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-2 text-xs pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1">
                   <div>
                     <div className="text-muted-copy">Impressions</div>
                     <div className="font-semibold text-forest">
