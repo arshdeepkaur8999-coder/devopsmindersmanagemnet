@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Search, X } from "lucide-react";
+import { Loader2, Menu, Search, X } from "lucide-react";
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 const NAV_ITEMS = [
@@ -24,7 +24,7 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { brand } = useWorkspace();
+  const { brand, isRefreshingData } = useWorkspace();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -137,7 +137,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Clean Minimal Top Bar matching wireframe: Page Title left, Search / Help / AK right */}
-        <header className="h-16 sm:h-[72px] bg-surface border-b border-border-subtle px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20 min-w-0">
+        <header className="relative h-16 sm:h-[72px] bg-surface border-b border-border-subtle px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20 min-w-0">
+          {isRefreshingData && (
+            <div
+              aria-hidden="true"
+              className="absolute bottom-0 left-0 right-0 h-[3px] bg-soft-green overflow-hidden"
+            >
+              <div className="h-full w-1/2 bg-lemon border-r-2 border-forest animate-pulse" />
+            </div>
+          )}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -153,6 +161,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm text-slate-copy shrink-0">
+            {isRefreshingData && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-soft-green border border-light-green text-forest text-xs font-medium">
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                <span className="hidden sm:inline">Updating data...</span>
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}

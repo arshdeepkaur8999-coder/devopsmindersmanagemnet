@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useRef, useState } from "react";
 import {
   INITIAL_ANALYTICS_PROVIDERS,
   INITIAL_BRAND_PROFILE,
@@ -58,6 +58,7 @@ interface WorkspaceContextValue {
   integrations: IntegrationItem[];
   brand: BrandProfile;
   activity: ActivityItem[];
+  isRefreshingData: boolean;
 
   addDraft: (draft: ContentDraft) => void;
   updateDraft: (id: string, patch: Partial<ContentDraft>) => void;
@@ -94,8 +95,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     useState<IntegrationItem[]>(INITIAL_INTEGRATIONS);
   const [brand, setBrand] = useState<BrandProfile>(INITIAL_BRAND_PROFILE);
   const [activity, setActivity] = useState<ActivityItem[]>(INITIAL_ACTIVITY);
+  const [isRefreshingData, setIsRefreshingData] = useState(false);
+  const refreshTimerRef = useRef<number | null>(null);
+
+  const triggerDataRefresh = () => {
+    if (refreshTimerRef.current) {
+      window.clearTimeout(refreshTimerRef.current);
+    }
+    setIsRefreshingData(true);
+    refreshTimerRef.current = window.setTimeout(() => {
+      setIsRefreshingData(false);
+      refreshTimerRef.current = null;
+    }, 550);
+  };
 
   const logActivity = (text: string, type: ActivityItem["type"]) => {
+    triggerDataRefresh();
     setActivity((prev) => [
       {
         id: `act-${Date.now()}`,
@@ -408,6 +423,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         integrations,
         brand,
         activity,
+        isRefreshingData,
         addDraft,
         updateDraft,
         publishDraft,
