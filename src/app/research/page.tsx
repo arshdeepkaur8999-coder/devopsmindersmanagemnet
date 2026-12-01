@@ -4,10 +4,10 @@ import React, { useState } from "react";
 import {
   BookOpen,
   ExternalLink,
+  FilePlus2,
   Search,
   Sparkles,
   UserPlus,
-  FilePlus2,
 } from "lucide-react";
 import {
   Button,
@@ -18,13 +18,20 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
-import { INITIAL_RESEARCH_BRIEFS } from "@/lib/mock-data";
+import { useWorkspace } from "@/context/WorkspaceContext";
 import type { ResearchBrief, ScreenStateMode } from "@/lib/types";
 
 export default function MarketResearchPage() {
+  const {
+    researchBriefs,
+    addResearchBrief,
+    convertFindingToContent,
+    convertFindingToLead,
+  } = useWorkspace();
   const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
-  const [briefs, setBriefs] = useState<ResearchBrief[]>(INITIAL_RESEARCH_BRIEFS);
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_RESEARCH_BRIEFS[0].id);
+  const [selectedId, setSelectedId] = useState<string>(
+    researchBriefs[0]?.id ?? ""
+  );
 
   const [market, setMarket] = useState("Cloud-native Healthcare SaaS");
   const [segment, setSegment] = useState("Series A–C · US & Europe");
@@ -33,11 +40,12 @@ export default function MarketResearchPage() {
   );
 
   const [confirmConvert, setConfirmConvert] = useState<
-    null | { target: "lead" | "content"; text: string }
+    null | { target: "lead" | "content"; text: string; sourceName: string }
   >(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const activeBrief = briefs.find((b) => b.id === selectedId) ?? briefs[0];
+  const activeBrief =
+    researchBriefs.find((b) => b.id === selectedId) ?? researchBriefs[0];
 
   const handleRunResearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,7 +55,7 @@ export default function MarketResearchPage() {
       title: `${market.trim()} — Opportunity Brief`,
       market: market.trim(),
       segment: segment.trim(),
-      createdAt: "Just now · IST",
+      createdAt: "Just now",
       summary: `Saved research brief for "${question.trim()}". Sourced evidence and AI recommendations are separated below for review.`,
       evidence: [
         {
@@ -64,18 +72,28 @@ export default function MarketResearchPage() {
         "Qualify outbound prospects who recently announced Series B funding and enterprise healthcare expansion.",
       ],
     };
-    setBriefs((prev) => [newBrief, ...prev]);
+    addResearchBrief(newBrief);
     setSelectedId(id);
     setToast(`Saved new market research brief: "${newBrief.title}".`);
   };
 
   const handleConfirmConvert = () => {
-    if (!confirmConvert) return;
-    setToast(
-      confirmConvert.target === "lead"
-        ? "Created a new prospect record in Leads & CRM linked to this verified evidence."
-        : "Created a new Draft brief in Content Studio referencing this finding."
-    );
+    if (!confirmConvert || !activeBrief) return;
+    if (confirmConvert.target === "lead") {
+      convertFindingToLead(
+        confirmConvert.text,
+        confirmConvert.sourceName,
+        activeBrief.market
+      );
+      setToast(
+        "Created a new prospect record in Leads & CRM linked to this verified evidence."
+      );
+    } else {
+      convertFindingToContent(confirmConvert.text, confirmConvert.sourceName);
+      setToast(
+        "Created a new Draft brief in Content Studio referencing this verified finding."
+      );
+    }
     setConfirmConvert(null);
   };
 
@@ -104,7 +122,6 @@ export default function MarketResearchPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left: New Research Form + Saved Briefs */}
           <div className="lg:col-span-5 space-y-6">
             <Card className="p-5">
               <h2 className="text-lg font-semibold text-forest">
@@ -171,10 +188,10 @@ export default function MarketResearchPage() {
 
             <Card className="p-5 space-y-3">
               <h2 className="text-base font-semibold text-forest">
-                Saved Briefs ({briefs.length})
+                Saved Briefs ({researchBriefs.length})
               </h2>
               <div className="space-y-2">
-                {briefs.map((b) => (
+                {researchBriefs.map((b) => (
                   <button
                     key={b.id}
                     type="button"
@@ -197,7 +214,6 @@ export default function MarketResearchPage() {
             </Card>
           </div>
 
-          {/* Right: Evidence vs AI Recommendations */}
           <div className="lg:col-span-7 space-y-6">
             {activeBrief && (
               <>
@@ -222,7 +238,6 @@ export default function MarketResearchPage() {
                   </p>
                 </Card>
 
-                {/* Verified / Sourced Facts */}
                 <Card className="p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-base font-semibold text-forest flex items-center gap-2">
@@ -272,6 +287,7 @@ export default function MarketResearchPage() {
                                 setConfirmConvert({
                                   target: "content",
                                   text: ev.fact,
+                                  sourceName: ev.sourceName,
                                 })
                               }
                             >
@@ -285,6 +301,7 @@ export default function MarketResearchPage() {
                                 setConfirmConvert({
                                   target: "lead",
                                   text: ev.fact,
+                                  sourceName: ev.sourceName,
                                 })
                               }
                             >
@@ -298,7 +315,6 @@ export default function MarketResearchPage() {
                   </div>
                 </Card>
 
-                {/* Clearly Separated AI Recommendations */}
                 <Card className="p-6 space-y-4 bg-soft-green/40 border-light-green">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-base font-semibold text-forest flex items-center gap-2">
@@ -337,7 +353,9 @@ export default function MarketResearchPage() {
             : "Create Content Brief from Finding?"
         }
         description={`Confirm creating a new ${
-          confirmConvert?.target === "lead" ? "CRM prospect" : "Content Studio draft"
+          confirmConvert?.target === "lead"
+            ? "CRM prospect in Leads & CRM"
+            : "Draft in Content Studio"
         } using this verified finding: "${confirmConvert?.text}"`}
         confirmLabel="Confirm & Create"
         onConfirm={handleConfirmConvert}

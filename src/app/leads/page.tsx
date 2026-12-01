@@ -16,15 +16,16 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
-import { INITIAL_LEADS } from "@/lib/mock-data";
-import type { LeadRecord, LeadStage, ScreenStateMode } from "@/lib/types";
+import { useWorkspace } from "@/context/WorkspaceContext";
+import type { LeadStage, ScreenStateMode } from "@/lib/types";
 
 const STAGES: LeadStage[] = ["New", "Qualified", "Contacted", "Proposal", "Won"];
 
 export default function LeadsCrmPage() {
+  const { leads, updateLeadStage, completeLeadFollowUp, approveLeadOutreach } =
+    useWorkspace();
   const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
-  const [leads, setLeads] = useState<LeadRecord[]>(INITIAL_LEADS);
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_LEADS[0].id);
+  const [selectedId, setSelectedId] = useState<string>(leads[0]?.id ?? "");
   const [followUpNote, setFollowUpNote] = useState("");
   const [confirmOutreachOpen, setConfirmOutreachOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -33,58 +34,21 @@ export default function LeadsCrmPage() {
 
   const handleStageChange = (newStage: LeadStage) => {
     if (!selectedLead) return;
-    setLeads((prev) =>
-      prev.map((l) =>
-        l.id === selectedLead.id
-          ? {
-              ...l,
-              stage: newStage,
-              notes: [
-                {
-                  date: "Dec 1, 2026",
-                  text: `Stage updated from ${l.stage} to ${newStage}.`,
-                },
-                ...l.notes,
-              ],
-            }
-          : l
-      )
-    );
+    updateLeadStage(selectedLead.id, newStage);
     setToast(`Recorded stage change for ${selectedLead.name} → ${newStage}.`);
   };
 
   const handleCompleteFollowUp = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedLead || !followUpNote.trim()) return;
-    setLeads((prev) =>
-      prev.map((l) =>
-        l.id === selectedLead.id
-          ? {
-              ...l,
-              overdue: false,
-              nextFollowUp: "2026-12-08",
-              notes: [
-                {
-                  date: "Dec 1, 2026",
-                  text: `Follow-up completed: ${followUpNote.trim()}`,
-                },
-                ...l.notes,
-              ],
-            }
-          : l
-      )
-    );
+    completeLeadFollowUp(selectedLead.id, followUpNote.trim());
     setFollowUpNote("");
     setToast(`Recorded follow-up completion and notes for ${selectedLead.name}.`);
   };
 
   const handleApproveOutreach = () => {
     if (!selectedLead) return;
-    setLeads((prev) =>
-      prev.map((l) =>
-        l.id === selectedLead.id ? { ...l, outreachApproved: true } : l
-      )
-    );
+    approveLeadOutreach(selectedLead.id);
     setConfirmOutreachOpen(false);
     setToast(
       `Outreach draft for ${selectedLead.name} approved by human reviewer.`
@@ -116,7 +80,6 @@ export default function LeadsCrmPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Pipeline Table (scrolls safely on mobile) */}
           <div className="lg:col-span-7">
             <Card className="overflow-hidden">
               <div className="p-4 border-b border-border-subtle flex items-center justify-between">
@@ -192,7 +155,6 @@ export default function LeadsCrmPage() {
             </Card>
           </div>
 
-          {/* Lead Detail Panel */}
           <div className="lg:col-span-5 space-y-5">
             {selectedLead && (
               <Card className="p-6 space-y-5">
@@ -226,7 +188,6 @@ export default function LeadsCrmPage() {
                   </div>
                 </div>
 
-                {/* Verified Details */}
                 <dl className="space-y-3 text-sm">
                   <div>
                     <dt className="text-xs font-semibold text-slate-copy uppercase tracking-wide">
@@ -252,7 +213,6 @@ export default function LeadsCrmPage() {
                   </div>
                 </dl>
 
-                {/* Outreach Draft for Human Review */}
                 <div className="p-4 rounded-[12px] bg-offwhite border border-border-subtle space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-forest flex items-center gap-1.5">
@@ -282,7 +242,6 @@ export default function LeadsCrmPage() {
                   )}
                 </div>
 
-                {/* Complete Follow-Up Form */}
                 <form
                   onSubmit={handleCompleteFollowUp}
                   className="pt-4 border-t border-border-subtle space-y-3"
@@ -308,7 +267,6 @@ export default function LeadsCrmPage() {
                   </Button>
                 </form>
 
-                {/* Activity Log */}
                 <div className="pt-3 border-t border-border-subtle space-y-2">
                   <h3 className="text-xs font-semibold text-slate-copy uppercase tracking-wide">
                     Recorded History

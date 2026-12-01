@@ -1,13 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  CheckCircle2,
-  Lock,
-  Save,
-  Send,
-  Sparkles,
-} from "lucide-react";
+import { CheckCircle2, Lock, Save, Send, Sparkles } from "lucide-react";
 import {
   Button,
   Card,
@@ -17,7 +11,7 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
-import { INITIAL_DRAFTS } from "@/lib/mock-data";
+import { useWorkspace } from "@/context/WorkspaceContext";
 import type { ContentDraft, ContentStatus, ScreenStateMode } from "@/lib/types";
 
 const STATUS_TONE: Record<ContentStatus, "neutral" | "warning" | "success"> = {
@@ -29,17 +23,16 @@ const STATUS_TONE: Record<ContentStatus, "neutral" | "warning" | "success"> = {
 };
 
 export default function ContentStudioPage() {
+  const { drafts, brand, addDraft, updateDraft, publishDraft } = useWorkspace();
   const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
-  const [drafts, setDrafts] = useState<ContentDraft[]>(INITIAL_DRAFTS);
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_DRAFTS[0].id);
+  const [selectedId, setSelectedId] = useState<string>(drafts[0]?.id ?? "");
 
-  // Generator form inputs (persistent labels per spec)
   const [topic, setTopic] = useState("Cloud cost governance in Kubernetes");
-  const [audience, setAudience] = useState("CTOs & VP Engineering (B2B SaaS)");
+  const [audience, setAudience] = useState(brand.primaryAudience);
   const [platform, setPlatform] = useState<ContentDraft["platform"]>("LinkedIn");
   const [format, setFormat] = useState<ContentDraft["format"]>("Carousel");
   const [tone, setTone] = useState<ContentDraft["tone"]>("Technical");
-  const [cta, setCta] = useState("Book a 20-minute DevOps readiness audit");
+  const [cta, setCta] = useState(brand.defaultCta);
 
   const [toast, setToast] = useState<string | null>(null);
   const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
@@ -59,44 +52,41 @@ export default function ContentStudioPage() {
       tone,
       cta: cta.trim(),
       body: `Topic: ${topic}\nAudience: ${audience}\n\n1. Start with observable baseline metrics before introducing new tooling.\n2. Pair engineering velocity with automated guardrails so reliability scales with headcount.\n3. Review infrastructure spend and deployment frequency together every sprint.\n\nNext step: ${cta}`,
-      status: "Draft", // Safety rule: always saved as Draft by default
-      updatedAt: "Just now · IST",
+      status: "Draft",
+      updatedAt: "Just now",
       author: "Haman Thapa",
     };
-    setDrafts((prev) => [generated, ...prev]);
+    addDraft(generated);
     setSelectedId(newId);
     setToast("Generated new editable draft and saved with status: Draft.");
   };
 
-  const updateActiveDraft = (patch: Partial<ContentDraft>) => {
-    if (!activeDraft) return;
-    setDrafts((prev) =>
-      prev.map((d) =>
-        d.id === activeDraft.id
-          ? { ...d, ...patch, updatedAt: "Just now · IST" }
-          : d
-      )
-    );
-  };
-
   const handleSave = () => {
+    if (!activeDraft) return;
     setToast(`Saved edits to "${activeDraft.title}".`);
   };
 
   const handleSubmitForApproval = () => {
-    updateActiveDraft({ status: "In Review" });
-    setToast("Draft submitted for human approval. Publishing remains disabled until approved.");
+    if (!activeDraft) return;
+    updateDraft(activeDraft.id, { status: "In Review" });
+    setToast(
+      "Draft submitted for human approval. Publishing remains disabled until approved."
+    );
   };
 
   const handleApprove = () => {
-    updateActiveDraft({ status: "Approved" });
+    if (!activeDraft) return;
+    updateDraft(activeDraft.id, { status: "Approved" });
     setToast("Draft approved. Publish action is now unlocked.");
   };
 
   const handleConfirmPublish = () => {
-    updateActiveDraft({ status: "Published" });
+    if (!activeDraft) return;
+    publishDraft(activeDraft.id);
     setConfirmPublishOpen(false);
-    setToast(`Published "${activeDraft.title}" to ${activeDraft.platform}.`);
+    setToast(
+      `Published "${activeDraft.title}" to ${activeDraft.platform} and recorded on Publishing Calendar.`
+    );
   };
 
   return (
@@ -124,7 +114,6 @@ export default function ContentStudioPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left column: Creation Brief + Draft Queue */}
           <div className="lg:col-span-5 space-y-6">
             <Card className="p-5">
               <h2 className="text-lg font-semibold text-forest">
@@ -260,7 +249,6 @@ export default function ContentStudioPage() {
               </form>
             </Card>
 
-            {/* Saved Drafts List */}
             <Card className="p-5 space-y-3">
               <h2 className="text-base font-semibold text-forest">
                 Workspace Drafts ({drafts.length})
@@ -298,7 +286,6 @@ export default function ContentStudioPage() {
             </Card>
           </div>
 
-          {/* Right column: Editable Draft Preview & Approval Gate */}
           <div className="lg:col-span-7">
             {activeDraft && (
               <Card className="p-6 space-y-5">
@@ -333,7 +320,7 @@ export default function ContentStudioPage() {
                       type="text"
                       value={activeDraft.title}
                       onChange={(e) =>
-                        updateActiveDraft({ title: e.target.value })
+                        updateDraft(activeDraft.id, { title: e.target.value })
                       }
                       className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm font-medium text-forest"
                     />
@@ -351,14 +338,13 @@ export default function ContentStudioPage() {
                       rows={10}
                       value={activeDraft.body}
                       onChange={(e) =>
-                        updateActiveDraft({ body: e.target.value })
+                        updateDraft(activeDraft.id, { body: e.target.value })
                       }
                       className="w-full p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/50 text-sm text-forest leading-relaxed"
                     />
                   </div>
                 </div>
 
-                {/* Approval Guard Notice */}
                 {activeDraft.status !== "Approved" &&
                   activeDraft.status !== "Published" && (
                     <div className="p-3.5 rounded-[10px] bg-soft-green border border-light-green flex items-center gap-2.5 text-xs text-forest">

@@ -10,6 +10,7 @@ import {
   FileText,
   PenSquare,
   Search,
+  Settings,
   Users,
 } from "lucide-react";
 import {
@@ -20,32 +21,28 @@ import {
   StatePanel,
   StatusBadge,
 } from "@/components/ui/Primitives";
-import {
-  INITIAL_CALENDAR_POSTS,
-  INITIAL_DRAFTS,
-  INITIAL_LEADS,
-} from "@/lib/mock-data";
+import { useWorkspace } from "@/context/WorkspaceContext";
 import type { ScreenStateMode } from "@/lib/types";
 
 export default function DashboardPage() {
   const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
+  const { drafts, calendarPosts, leads, activity } = useWorkspace();
 
-  const draftsAwaitingApproval = INITIAL_DRAFTS.filter(
+  const draftsAwaitingApproval = drafts.filter(
     (d) => d.status === "In Review" || d.status === "Draft"
   );
-  const overdueLeads = INITIAL_LEADS.filter((l) => l.overdue);
-  const failedPosts = INITIAL_CALENDAR_POSTS.filter(
-    (p) => p.status === "Failed"
-  );
-  const scheduledPosts = INITIAL_CALENDAR_POSTS.filter(
-    (p) => p.status === "Scheduled"
-  );
+  const overdueLeads = leads.filter((l) => l.overdue);
+  const failedPosts = calendarPosts.filter((p) => p.status === "Failed");
+  const scheduledPosts = calendarPosts.filter((p) => p.status === "Scheduled");
+
+  const priorityCount =
+    overdueLeads.length + failedPosts.length + draftsAwaitingApproval.length;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Overview"
-        description="Daily priorities, items awaiting human approval, overdue follow-ups, and real-time workspace metrics."
+        description="Daily priorities, items awaiting human approval, overdue follow-ups, and live workspace metrics."
         stateMode={stateMode}
         onStateModeChange={setStateMode}
         actions={
@@ -71,12 +68,13 @@ export default function DashboardPage() {
               ? "No drafts, scheduled posts, or leads have been created yet. Start by generating your first draft in Content Studio."
               : undefined
           }
-          actionLabel={stateMode === "empty" ? "Open Content Studio" : "Return to Live Data"}
+          actionLabel={
+            stateMode === "empty" ? "Open Content Studio" : "Return to Live Data"
+          }
           onAction={() => setStateMode("ready")}
         />
       ) : (
         <>
-          {/* KPI Row: 3 per row desktop, 2 tablet, 1 mobile */}
           <section
             aria-label="Key performance indicators"
             className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
@@ -86,25 +84,32 @@ export default function DashboardPage() {
               value={String(draftsAwaitingApproval.length)}
               caption="Click to review drafts in Content Studio"
               href="/content"
-              tone="warning"
+              tone={draftsAwaitingApproval.length > 0 ? "warning" : "success"}
             />
             <KpiCard
-              label="Scheduled Posts (Next 14 Days)"
+              label="Scheduled Posts"
               value={String(scheduledPosts.length)}
-              caption="1 failed post preserved for safe retry"
+              caption={
+                failedPosts.length > 0
+                  ? `${failedPosts.length} failed post preserved for safe retry`
+                  : "All scheduled posts healthy"
+              }
               href="/calendar"
               tone={failedPosts.length > 0 ? "error" : "success"}
             />
             <KpiCard
               label="Active Qualified Leads"
-              value={String(INITIAL_LEADS.length)}
-              caption={`${overdueLeads.length} overdue follow-up needs attention`}
+              value={String(leads.length)}
+              caption={
+                overdueLeads.length > 0
+                  ? `${overdueLeads.length} overdue follow-up needs attention`
+                  : "All lead follow-ups on track"
+              }
               href="/leads"
               tone={overdueLeads.length > 0 ? "warning" : "success"}
             />
           </section>
 
-          {/* Quick Actions */}
           <Card className="p-5">
             <h2 className="text-lg font-semibold text-forest">Quick Actions</h2>
             <p className="text-xs text-slate-copy mt-0.5">
@@ -150,22 +155,19 @@ export default function DashboardPage() {
             </div>
           </Card>
 
-          {/* Two-column priority workspace */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Tasks Needing Attention */}
             <Card className="p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold text-forest">
                   Needs Your Attention
                 </h2>
                 <StatusBadge
-                  label={`${overdueLeads.length + failedPosts.length + 1} priority items`}
-                  tone="warning"
+                  label={`${priorityCount} priority ${priorityCount === 1 ? "item" : "items"}`}
+                  tone={priorityCount > 0 ? "warning" : "success"}
                 />
               </div>
 
               <div className="space-y-3">
-                {/* Overdue Follow-up */}
                 {overdueLeads.map((lead) => (
                   <div
                     key={lead.id}
@@ -193,7 +195,6 @@ export default function DashboardPage() {
                   </div>
                 ))}
 
-                {/* Failed Publish */}
                 {failedPosts.map((post) => (
                   <div
                     key={post.id}
@@ -218,8 +219,7 @@ export default function DashboardPage() {
                   </div>
                 ))}
 
-                {/* Draft Awaiting Approval */}
-                {draftsAwaitingApproval.slice(0, 2).map((draft) => (
+                {draftsAwaitingApproval.slice(0, 3).map((draft) => (
                   <div
                     key={draft.id}
                     className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -245,58 +245,48 @@ export default function DashboardPage() {
                     </Link>
                   </div>
                 ))}
+
+                {priorityCount === 0 && (
+                  <div className="p-4 rounded-[12px] bg-soft-green border border-light-green text-sm text-forest flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    All overdue tasks, failed publishes, and draft reviews are cleared.
+                  </div>
+                )}
               </div>
             </Card>
 
-            {/* Recent Workspace Activity */}
             <Card className="p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-forest">
                   Recent Activity
                 </h2>
-                <span className="text-xs text-muted-copy">Last 48 hours</span>
+                <span className="text-xs text-muted-copy">Live log</span>
               </div>
 
               <ul className="divide-y divide-border-subtle">
-                <li className="py-3 flex items-start gap-3">
-                  <div className="mt-0.5 w-8 h-8 rounded-full bg-soft-green flex items-center justify-center text-forest shrink-0">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm text-forest font-medium">
-                      Approved LinkedIn post &ldquo;5 CI/CD Bottlenecks Quietly Slowing Your Releases&rdquo;
-                    </p>
-                    <p className="text-xs text-muted-copy mt-0.5">
-                      Arshdeep Kaur · Nov 30, 2026 · 05:20 PM IST
-                    </p>
-                  </div>
-                </li>
-                <li className="py-3 flex items-start gap-3">
-                  <div className="mt-0.5 w-8 h-8 rounded-full bg-soft-green flex items-center justify-center text-forest shrink-0">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm text-forest font-medium">
-                      Saved Market Research Brief #301 with 3 verified external sources
-                    </p>
-                    <p className="text-xs text-muted-copy mt-0.5">
-                      Haman Thapa · Dec 1, 2026 · 08:50 AM IST
-                    </p>
-                  </div>
-                </li>
-                <li className="py-3 flex items-start gap-3">
-                  <div className="mt-0.5 w-8 h-8 rounded-full bg-soft-green flex items-center justify-center text-forest shrink-0">
-                    <Users className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm text-forest font-medium">
-                      Moved Sonia Patel (MetricPulse AI) to Proposal stage
-                    </p>
-                    <p className="text-xs text-muted-copy mt-0.5">
-                      Arshdeep Kaur · Nov 30, 2026 · 02:10 PM IST
-                    </p>
-                  </div>
-                </li>
+                {activity.slice(0, 6).map((item) => (
+                  <li key={item.id} className="py-3 flex items-start gap-3">
+                    <div className="mt-0.5 w-8 h-8 rounded-full bg-soft-green flex items-center justify-center text-forest shrink-0">
+                      {item.type === "lead" ? (
+                        <Users className="w-4 h-4" />
+                      ) : item.type === "research" ? (
+                        <FileText className="w-4 h-4" />
+                      ) : item.type === "settings" ? (
+                        <Settings className="w-4 h-4" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm text-forest font-medium">
+                        {item.text}
+                      </p>
+                      <p className="text-xs text-muted-copy mt-0.5">
+                        {item.meta}
+                      </p>
+                    </div>
+                  </li>
+                ))}
               </ul>
             </Card>
           </div>

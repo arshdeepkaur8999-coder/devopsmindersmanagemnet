@@ -1,12 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  AlertCircle,
-  CalendarDays,
-  Clock,
-  RefreshCw,
-} from "lucide-react";
+import { AlertCircle, CalendarDays, Clock, RefreshCw } from "lucide-react";
 import {
   Button,
   Card,
@@ -16,10 +11,13 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
-import { INITIAL_CALENDAR_POSTS, WORKSPACE_TIMEZONE } from "@/lib/mock-data";
+import { useWorkspace } from "@/context/WorkspaceContext";
 import type { CalendarPost, CalendarStatus, ScreenStateMode } from "@/lib/types";
 
-const STATUS_TONE: Record<CalendarStatus, "success" | "warning" | "error" | "neutral"> = {
+const STATUS_TONE: Record<
+  CalendarStatus,
+  "success" | "warning" | "error" | "neutral"
+> = {
   Scheduled: "neutral",
   Approved: "success",
   Published: "success",
@@ -27,23 +25,29 @@ const STATUS_TONE: Record<CalendarStatus, "success" | "warning" | "error" | "neu
 };
 
 export default function PublishingCalendarPage() {
+  const { calendarPosts, brand, reschedulePost, retryFailedPost } =
+    useWorkspace();
   const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
   const [viewMode, setViewMode] = useState<"weekly" | "monthly">("weekly");
   const [platformFilter, setPlatformFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
 
-  const [posts, setPosts] = useState<CalendarPost[]>(INITIAL_CALENDAR_POSTS);
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_CALENDAR_POSTS[0].id);
-
-  const [newDate, setNewDate] = useState(INITIAL_CALENDAR_POSTS[0].scheduledDate);
-  const [newTime, setNewTime] = useState(INITIAL_CALENDAR_POSTS[0].scheduledTime);
+  const [selectedId, setSelectedId] = useState<string>(
+    calendarPosts[0]?.id ?? ""
+  );
+  const [newDate, setNewDate] = useState(
+    calendarPosts[0]?.scheduledDate ?? "2026-12-02"
+  );
+  const [newTime, setNewTime] = useState(
+    calendarPosts[0]?.scheduledTime ?? "10:30"
+  );
 
   const [confirmAction, setConfirmAction] = useState<
     null | { type: "reschedule" } | { type: "retry" }
   >(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const filteredPosts = posts.filter((p) => {
+  const filteredPosts = calendarPosts.filter((p) => {
     const matchPlatform =
       platformFilter === "All" || p.platform === platformFilter;
     const matchStatus = statusFilter === "All" || p.status === statusFilter;
@@ -51,7 +55,7 @@ export default function PublishingCalendarPage() {
   });
 
   const selectedPost =
-    posts.find((p) => p.id === selectedId) ?? filteredPosts[0] ?? null;
+    calendarPosts.find((p) => p.id === selectedId) ?? filteredPosts[0] ?? null;
 
   const selectPost = (post: CalendarPost) => {
     setSelectedId(post.id);
@@ -62,24 +66,12 @@ export default function PublishingCalendarPage() {
   const handleConfirm = () => {
     if (!selectedPost || !confirmAction) return;
     if (confirmAction.type === "reschedule") {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === selectedPost.id
-            ? { ...p, scheduledDate: newDate, scheduledTime: newTime }
-            : p
-        )
-      );
+      reschedulePost(selectedPost.id, newDate, newTime);
       setToast(
-        `Rescheduled "${selectedPost.title}" to ${newDate} at ${newTime} (${WORKSPACE_TIMEZONE}).`
+        `Rescheduled "${selectedPost.title}" to ${newDate} at ${newTime} (${brand.timezone}).`
       );
     } else if (confirmAction.type === "retry") {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === selectedPost.id
-            ? { ...p, status: "Scheduled", failureReason: undefined }
-            : p
-        )
-      );
+      retryFailedPost(selectedPost.id);
       setToast(
         `Safe retry queued for "${selectedPost.title}". Preserved draft is now Scheduled.`
       );
@@ -91,7 +83,7 @@ export default function PublishingCalendarPage() {
     <div className="space-y-6">
       <PageHeader
         title="Publishing Calendar"
-        description={`Plan and schedule approved posts. All times shown in workspace timezone: ${WORKSPACE_TIMEZONE}.`}
+        description={`Plan and schedule approved posts. All times shown in workspace timezone: ${brand.timezone}.`}
         stateMode={stateMode}
         onStateModeChange={setStateMode}
         actions={
@@ -142,7 +134,6 @@ export default function PublishingCalendarPage() {
         />
       ) : (
         <>
-          {/* Filters Bar */}
           <Card className="p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <div>
@@ -189,12 +180,11 @@ export default function PublishingCalendarPage() {
 
             <div className="inline-flex items-center gap-2 text-xs font-medium text-forest bg-soft-green border border-light-green px-3 py-2 rounded-[10px]">
               <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-              Showing {viewMode === "weekly" ? "Dec 1 – Dec 7, 2026" : "December 2026"} · {WORKSPACE_TIMEZONE}
+              Showing {viewMode === "weekly" ? "Dec 1 – Dec 7, 2026" : "December 2026"} · {brand.timezone}
             </div>
           </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Schedule List / Grid */}
             <div className="lg:col-span-7 space-y-3">
               {filteredPosts.length === 0 ? (
                 <StatePanel
@@ -240,7 +230,7 @@ export default function PublishingCalendarPage() {
                           <div className="font-semibold text-forest">
                             {post.scheduledDate}
                           </div>
-                          <div>{post.scheduledTime} IST</div>
+                          <div>{post.scheduledTime}</div>
                         </div>
                       </div>
                       <p className="text-xs text-slate-copy mt-2 line-clamp-2">
@@ -252,7 +242,6 @@ export default function PublishingCalendarPage() {
               )}
             </div>
 
-            {/* Detail & Reschedule Panel */}
             <div className="lg:col-span-5">
               {selectedPost && (
                 <Card className="p-6 space-y-5">
@@ -299,7 +288,7 @@ export default function PublishingCalendarPage() {
                   <div className="pt-4 border-t border-border-subtle space-y-3">
                     <h3 className="text-sm font-semibold text-forest flex items-center gap-2">
                       <CalendarDays className="w-4 h-4" />
-                      Reschedule Post ({WORKSPACE_TIMEZONE})
+                      Reschedule Post ({brand.timezone})
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
@@ -322,7 +311,7 @@ export default function PublishingCalendarPage() {
                           htmlFor="resched-time"
                           className="block text-xs font-medium text-forest mb-1"
                         >
-                          Time (IST)
+                          Time
                         </label>
                         <input
                           id="resched-time"
@@ -358,10 +347,12 @@ export default function PublishingCalendarPage() {
         description={
           confirmAction?.type === "retry"
             ? `Re-queue "${selectedPost?.title}" for publishing using the preserved draft?`
-            : `Move "${selectedPost?.title}" to ${newDate} at ${newTime} (${WORKSPACE_TIMEZONE})?`
+            : `Move "${selectedPost?.title}" to ${newDate} at ${newTime} (${brand.timezone})?`
         }
         confirmLabel={
-          confirmAction?.type === "retry" ? "Queue Safe Retry" : "Confirm Reschedule"
+          confirmAction?.type === "retry"
+            ? "Queue Safe Retry"
+            : "Confirm Reschedule"
         }
         onConfirm={handleConfirm}
         onCancel={() => setConfirmAction(null)}

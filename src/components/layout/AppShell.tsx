@@ -18,7 +18,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { WORKSPACE_TIMEZONE } from "@/lib/mock-data";
+import { useWorkspace } from "@/context/WorkspaceContext";
 
 const NAV_ITEMS = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -32,6 +32,7 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { brand } = useWorkspace();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -208,7 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <div className="inline-flex items-center gap-1.5 text-xs text-slate-copy bg-offwhite border border-border-subtle rounded-full px-3 py-1.5">
               <Clock className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
-              <span>Workspace TZ: {WORKSPACE_TIMEZONE}</span>
+              <span>Workspace TZ: {brand.timezone}</span>
             </div>
           </div>
 

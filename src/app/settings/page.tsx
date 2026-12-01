@@ -1,13 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  KeyRound,
-  Link2,
-  Save,
-  ShieldCheck,
-  Unplug,
-} from "lucide-react";
+import { KeyRound, Link2, Save, ShieldCheck, Unplug } from "lucide-react";
 import {
   Button,
   Card,
@@ -17,60 +11,44 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
-import {
-  INITIAL_BRAND_PROFILE,
-  INITIAL_INTEGRATIONS,
-} from "@/lib/mock-data";
-import type {
-  BrandProfile,
-  IntegrationItem,
-  ScreenStateMode,
-} from "@/lib/types";
+import { useWorkspace } from "@/context/WorkspaceContext";
+import type { BrandProfile, IntegrationItem, ScreenStateMode } from "@/lib/types";
 
 export default function SettingsPage() {
+  const {
+    integrations,
+    brand,
+    connectIntegration,
+    disconnectIntegration,
+    updateBrandProfile,
+  } = useWorkspace();
   const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
-  const [integrations, setIntegrations] =
-    useState<IntegrationItem[]>(INITIAL_INTEGRATIONS);
-  const [brand, setBrand] = useState<BrandProfile>(INITIAL_BRAND_PROFILE);
+  const [brandForm, setBrandForm] = useState<BrandProfile>(brand);
   const [disconnectTarget, setDisconnectTarget] =
     useState<IntegrationItem | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const handleOAuthConnect = (item: IntegrationItem) => {
-    // OAuth begins through backend routes; never stores secrets in browser
-    setIntegrations((prev) =>
-      prev.map((i) =>
-        i.id === item.id
-          ? {
-              ...i,
-              status: "Connected",
-              accountLabel: i.accountLabel ?? "Connected via backend OAuth",
-            }
-          : i
-      )
-    );
+    connectIntegration(item.id);
     setToast(
-      `Initiated backend OAuth flow (${item.oauthStartPath}) and connected ${item.name}.`
+      `Initiated backend OAuth flow (${item.oauthStartPath}) and connected ${item.name}. Analytics updated.`
     );
   };
 
   const handleConfirmDisconnect = () => {
     if (!disconnectTarget) return;
-    setIntegrations((prev) =>
-      prev.map((i) =>
-        i.id === disconnectTarget.id
-          ? { ...i, status: "Not Connected", accountLabel: undefined }
-          : i
-      )
+    disconnectIntegration(disconnectTarget.id);
+    setToast(
+      `Disconnected ${disconnectTarget.name}. Analytics will now display "Not connected" for this channel.`
     );
-    setToast(`Disconnected ${disconnectTarget.name} from this workspace.`);
     setDisconnectTarget(null);
   };
 
   const handleSaveBrand = (e: React.FormEvent) => {
     e.preventDefault();
+    updateBrandProfile(brandForm);
     setToast(
-      "Brand profile saved. Changes will apply to all future AI-generated content drafts."
+      "Brand profile saved. Changes apply to workspace timezone and all future generated content."
     );
   };
 
@@ -101,7 +79,6 @@ export default function SettingsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Connected Services */}
           <div className="lg:col-span-7 space-y-4">
             <Card className="p-4 bg-soft-green/70 border-light-green flex items-start gap-3">
               <ShieldCheck className="w-5 h-5 text-forest shrink-0 mt-0.5" />
@@ -189,14 +166,13 @@ export default function SettingsPage() {
             </Card>
           </div>
 
-          {/* Brand Profile Form */}
           <div className="lg:col-span-5">
             <Card className="p-6">
               <h2 className="text-lg font-semibold text-forest">
                 Brand Profile
               </h2>
               <p className="text-xs text-slate-copy mt-0.5">
-                Updates here guide future AI-generated drafts and outreach copy.
+                Updates here guide future AI-generated drafts and workspace timezone.
               </p>
 
               <form onSubmit={handleSaveBrand} className="mt-5 space-y-4">
@@ -211,9 +187,12 @@ export default function SettingsPage() {
                     id="bp-company"
                     type="text"
                     required
-                    value={brand.companyName}
+                    value={brandForm.companyName}
                     onChange={(e) =>
-                      setBrand({ ...brand, companyName: e.target.value })
+                      setBrandForm({
+                        ...brandForm,
+                        companyName: e.target.value,
+                      })
                     }
                     className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
                   />
@@ -229,9 +208,9 @@ export default function SettingsPage() {
                   <input
                     id="bp-tagline"
                     type="text"
-                    value={brand.tagline}
+                    value={brandForm.tagline}
                     onChange={(e) =>
-                      setBrand({ ...brand, tagline: e.target.value })
+                      setBrandForm({ ...brandForm, tagline: e.target.value })
                     }
                     className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
                   />
@@ -247,9 +226,12 @@ export default function SettingsPage() {
                   <textarea
                     id="bp-audience"
                     rows={2}
-                    value={brand.primaryAudience}
+                    value={brandForm.primaryAudience}
                     onChange={(e) =>
-                      setBrand({ ...brand, primaryAudience: e.target.value })
+                      setBrandForm({
+                        ...brandForm,
+                        primaryAudience: e.target.value,
+                      })
                     }
                     className="w-full p-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
                   />
@@ -265,9 +247,12 @@ export default function SettingsPage() {
                   <textarea
                     id="bp-voice"
                     rows={3}
-                    value={brand.voiceGuidelines}
+                    value={brandForm.voiceGuidelines}
                     onChange={(e) =>
-                      setBrand({ ...brand, voiceGuidelines: e.target.value })
+                      setBrandForm({
+                        ...brandForm,
+                        voiceGuidelines: e.target.value,
+                      })
                     }
                     className="w-full p-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
                   />
@@ -283,9 +268,9 @@ export default function SettingsPage() {
                   <input
                     id="bp-cta"
                     type="text"
-                    value={brand.defaultCta}
+                    value={brandForm.defaultCta}
                     onChange={(e) =>
-                      setBrand({ ...brand, defaultCta: e.target.value })
+                      setBrandForm({ ...brandForm, defaultCta: e.target.value })
                     }
                     className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
                   />
@@ -300,9 +285,9 @@ export default function SettingsPage() {
                   </label>
                   <select
                     id="bp-tz"
-                    value={brand.timezone}
+                    value={brandForm.timezone}
                     onChange={(e) =>
-                      setBrand({ ...brand, timezone: e.target.value })
+                      setBrandForm({ ...brandForm, timezone: e.target.value })
                     }
                     className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
                   >

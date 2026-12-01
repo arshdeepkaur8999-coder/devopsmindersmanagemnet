@@ -12,7 +12,7 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
-import { INITIAL_ANALYTICS_PROVIDERS } from "@/lib/mock-data";
+import { useWorkspace } from "@/context/WorkspaceContext";
 import type { ScreenStateMode } from "@/lib/types";
 
 const RANGE_MULTIPLIER: Record<string, number> = {
@@ -22,15 +22,14 @@ const RANGE_MULTIPLIER: Record<string, number> = {
 };
 
 export default function AnalyticsPage() {
+  const { analyticsProviders } = useWorkspace();
   const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
   const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d">("30d");
   const [toast, setToast] = useState<string | null>(null);
 
   const mult = RANGE_MULTIPLIER[dateRange];
 
-  const connectedProviders = INITIAL_ANALYTICS_PROVIDERS.filter(
-    (p) => p.connected
-  );
+  const connectedProviders = analyticsProviders.filter((p) => p.connected);
   const totalImpressions = connectedProviders.reduce(
     (sum, p) => sum + Math.round((p.impressions ?? 0) * mult),
     0
@@ -41,8 +40,30 @@ export default function AnalyticsPage() {
   );
 
   const handleExport = () => {
+    const rows = [
+      ["Provider", "Status", "Impressions", "Enquiries", "Conversion"],
+      ...analyticsProviders.map((p) => [
+        p.provider,
+        p.connected ? "Connected" : "Not connected",
+        p.connected && p.impressions !== undefined
+          ? String(Math.round(p.impressions * mult))
+          : "Not available",
+        p.connected && p.enquiries !== undefined
+          ? String(Math.round(p.enquiries * mult))
+          : "Not available",
+        p.connected && p.conversionRate ? p.conversionRate : "Not available",
+      ]),
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `growthos-analytics-${dateRange}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
     setToast(
-      `Exported ${dateRange.toUpperCase()} analytics CSV for connected providers only (workspace permissions verified).`
+      `Downloaded growthos-analytics-${dateRange}.csv for connected providers.`
     );
   };
 
@@ -98,19 +119,26 @@ export default function AnalyticsPage() {
         />
       ) : (
         <>
-          {/* KPI Summary (Connected data only) */}
           <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             <KpiCard
               label="Connected Reach (Impressions)"
-              value={totalImpressions.toLocaleString()}
+              value={
+                connectedProviders.length > 0
+                  ? totalImpressions.toLocaleString()
+                  : "Not available"
+              }
               caption={`From ${connectedProviders.length} connected services (${dateRange.toUpperCase()})`}
-              tone="success"
+              tone={connectedProviders.length > 0 ? "success" : "neutral"}
             />
             <KpiCard
               label="Verified Enquiries"
-              value={String(totalEnquiries)}
-              caption="Attributed from LinkedIn & Website GA4"
-              tone="success"
+              value={
+                connectedProviders.length > 0
+                  ? String(totalEnquiries)
+                  : "Not available"
+              }
+              caption="Attributed strictly from connected channels"
+              tone={connectedProviders.length > 0 ? "success" : "neutral"}
             />
             <KpiCard
               label="CRM Pipeline Sync"
@@ -121,7 +149,6 @@ export default function AnalyticsPage() {
             />
           </section>
 
-          {/* Provider Breakdown Table */}
           <Card className="overflow-hidden">
             <div className="p-5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -129,8 +156,7 @@ export default function AnalyticsPage() {
                   Channel Performance &amp; Connection Status
                 </h2>
                 <p className="text-xs text-slate-copy mt-0.5">
-                  Disconnected channels display &ldquo;Not connected&rdquo; /
-                  &ldquo;Not available&rdquo; — never fabricated zeros.
+                  Updates live when you connect or disconnect integrations in Settings.
                 </p>
               </div>
               <Link href="/settings">
@@ -154,7 +180,7 @@ export default function AnalyticsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle text-sm">
-                  {INITIAL_ANALYTICS_PROVIDERS.map((prov) => (
+                  {analyticsProviders.map((prov) => (
                     <tr key={prov.id} className="hover:bg-offwhite/40">
                       <td className="py-4 px-5 font-semibold text-forest">
                         {prov.provider}
@@ -188,38 +214,43 @@ export default function AnalyticsPage() {
             </div>
           </Card>
 
-          {/* Accessible Bar Comparison for Connected Channels */}
           <Card className="p-6 space-y-4">
             <h2 className="text-lg font-semibold text-forest">
               Connected Impressions Share ({dateRange.toUpperCase()})
             </h2>
-            <div className="space-y-4">
-              {connectedProviders.map((prov) => {
-                const count = Math.round((prov.impressions ?? 0) * mult);
-                const pct =
-                  totalImpressions > 0
-                    ? Math.round((count / totalImpressions) * 100)
-                    : 0;
-                return (
-                  <div key={prov.id} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium text-forest">
-                        {prov.provider}
-                      </span>
-                      <span className="text-xs font-semibold text-slate-copy">
-                        {count.toLocaleString()} ({pct}%)
-                      </span>
+            {connectedProviders.length === 0 ? (
+              <p className="text-sm text-slate-copy">
+                Not available — connect at least one channel in Settings to view share breakdown.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {connectedProviders.map((prov) => {
+                  const count = Math.round((prov.impressions ?? 0) * mult);
+                  const pct =
+                    totalImpressions > 0
+                      ? Math.round((count / totalImpressions) * 100)
+                      : 0;
+                  return (
+                    <div key={prov.id} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="font-medium text-forest">
+                          {prov.provider}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-copy">
+                          {count.toLocaleString()} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="w-full h-3 rounded-full bg-soft-green overflow-hidden border border-border-subtle">
+                        <div
+                          className="h-full rounded-full bg-forest transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="w-full h-3 rounded-full bg-soft-green overflow-hidden border border-border-subtle">
-                      <div
-                        className="h-full rounded-full bg-forest transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </Card>
         </>
       )}
