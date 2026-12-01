@@ -39,8 +39,15 @@ const GENERATION_STEPS = [
 ];
 
 export default function ContentStudioPage() {
-  const { drafts, calendarPosts, brand, addDraft, updateDraft, publishDraft } =
-    useWorkspace();
+  const {
+    drafts,
+    calendarPosts,
+    brand,
+    addDraft,
+    updateDraft,
+    saveDraft,
+    publishDraft,
+  } = useWorkspace();
 
   const [drawer, setDrawer] = useState<
     null | "generate" | "edit" | "voice" | "checklist" | "scheduled"
@@ -140,6 +147,7 @@ export default function ContentStudioPage() {
 
   const handleSave = () => {
     if (!activeDraft) return;
+    saveDraft(activeDraft.id);
     setToast(`Saved edits to "${activeDraft.title}".`);
     setDrawer(null);
   };

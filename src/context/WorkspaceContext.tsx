@@ -62,6 +62,7 @@ interface WorkspaceContextValue {
 
   addDraft: (draft: ContentDraft) => void;
   updateDraft: (id: string, patch: Partial<ContentDraft>) => void;
+  saveDraft: (id: string) => void;
   publishDraft: (id: string) => void;
 
   reschedulePost: (id: string, date: string, time: string) => void;
@@ -204,6 +205,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     } else if (patch.status === "Approved") {
       const found = drafts.find((d) => d.id === id);
       if (found) logActivity(`Approved draft "${found.title}"`, "content");
+    }
+  };
+
+  const saveDraft = (id: string) => {
+    const found = drafts.find((d) => d.id === id);
+    if (found) {
+      logActivity(`Saved edits to "${found.title}"`, "content");
     }
   };
 
@@ -426,6 +434,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         isRefreshingData,
         addDraft,
         updateDraft,
+        saveDraft,
         publishDraft,
         reschedulePost,
         retryFailedPost,

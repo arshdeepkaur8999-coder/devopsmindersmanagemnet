@@ -60,7 +60,7 @@ export default function LeadsCrmPage() {
       {/* Row 1: 3 Clean KPI Cards matching Screen 5 wireframe */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <KpiCard
-          label="New leads"
+          label="Active leads"
           value={pad2(leads.length)}
           onClick={() => setDrawer("pipeline")}
         />
