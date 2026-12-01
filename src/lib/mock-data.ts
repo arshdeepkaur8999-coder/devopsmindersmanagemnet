@@ -1,0 +1,293 @@
+import type {
+  AnalyticsProviderSummary,
+  BrandProfile,
+  CalendarPost,
+  ContentDraft,
+  IntegrationItem,
+  LeadRecord,
+  ResearchBrief,
+} from "./types";
+
+export const WORKSPACE_TIMEZONE = "Asia/Kolkata (IST, UTC+5:30)";
+
+export const INITIAL_DRAFTS: ContentDraft[] = [
+  {
+    id: "cnt-101",
+    title: "Zero-Downtime Kubernetes Upgrades for SaaS Teams",
+    topic: "Kubernetes cluster upgrades without customer impact",
+    audience: "VP Engineering & DevOps Leads",
+    platform: "LinkedIn",
+    format: "Carousel",
+    tone: "Technical",
+    cta: "Book a 20-minute DevOps readiness audit",
+    body: "Most SaaS outages during Kubernetes upgrades happen because pod disruption budgets and canary rollouts are skipped.\n\nHere is our 4-step checklist for zero-downtime upgrades:\n1. Validate deprecated APIs in staging 14 days ahead.\n2. Enforce PodDisruptionBudgets on every stateful workload.\n3. Drain node pools gradually with automated synthetic checks.\n4. Keep rollback playbooks tested and one command away.\n\nWant our full upgrade checklist? Book a 20-minute DevOps readiness audit.",
+    status: "In Review",
+    updatedAt: "Dec 1, 2026 · 10:15 AM IST",
+    author: "Arshdeep Kaur",
+  },
+  {
+    id: "cnt-102",
+    title: "Why FinOps Belongs Inside Your CI/CD Pipeline",
+    topic: "Cloud cost governance during pull requests",
+    audience: "CTOs & Cloud Architects",
+    platform: "Blog",
+    format: "Article",
+    tone: "Executive",
+    cta: "Download the FinOps Pipeline Playbook",
+    body: "Waiting until the monthly AWS invoice arrives is too late to catch runaway infrastructure changes. By surfacing Terraform cost diffs directly inside pull requests, engineering teams reduce cloud waste by 18–26% without slowing delivery.",
+    status: "Draft",
+    updatedAt: "Dec 1, 2026 · 09:40 AM IST",
+    author: "Haman Thapa",
+  },
+  {
+    id: "cnt-103",
+    title: "5 CI/CD Bottlenecks Quietly Slowing Your Releases",
+    topic: "Build caching and parallel test execution",
+    audience: "Platform Engineering Managers",
+    platform: "LinkedIn",
+    format: "Post",
+    tone: "Educational",
+    cta: "Reply 'PIPELINE' for our diagnostic scorecard",
+    body: "If your developers wait more than 12 minutes for PR checks, context switching is already costing you a full engineering day each week. Start by profiling test shards, remote Docker layer caches, and flaky integration suites.",
+    status: "Approved",
+    updatedAt: "Nov 30, 2026 · 05:20 PM IST",
+    author: "Arshdeep Kaur",
+  },
+];
+
+export const INITIAL_CALENDAR_POSTS: CalendarPost[] = [
+  {
+    id: "cal-201",
+    title: "5 CI/CD Bottlenecks Quietly Slowing Your Releases",
+    platform: "LinkedIn",
+    scheduledDate: "2026-12-02",
+    scheduledTime: "10:30",
+    status: "Scheduled",
+    owner: "Arshdeep Kaur",
+    excerpt: "Actionable breakdown of remote build caching and parallel test sharding for mid-size SaaS teams.",
+  },
+  {
+    id: "cal-202",
+    title: "SOC 2 Infrastructure Evidence Automation Thread",
+    platform: "X",
+    scheduledDate: "2026-12-03",
+    scheduledTime: "15:00",
+    status: "Failed",
+    owner: "Haman Thapa",
+    excerpt: "How automated policy-as-code checks cut audit prep time in half.",
+    failureReason: "X OAuth token expired before publish window. Draft preserved safely.",
+  },
+  {
+    id: "cal-203",
+    title: "Monthly Cloud Reliability Briefing — December Edition",
+    platform: "Newsletter",
+    scheduledDate: "2026-12-05",
+    scheduledTime: "09:00",
+    status: "Approved",
+    owner: "Arshdeep Kaur",
+    excerpt: "Curated reliability patterns, FinOps benchmarks, and Q1 planning checklist.",
+  },
+  {
+    id: "cal-204",
+    title: "Terraform State Hygiene Checklist for Growing Teams",
+    platform: "Blog",
+    scheduledDate: "2026-12-08",
+    scheduledTime: "11:00",
+    status: "Scheduled",
+    owner: "Haman Thapa",
+    excerpt: "Structuring remote state, locking, and environment isolation cleanly.",
+  },
+  {
+    id: "cal-205",
+    title: "Observability Without Alert Fatigue",
+    platform: "LinkedIn",
+    scheduledDate: "2026-11-29",
+    scheduledTime: "11:00",
+    status: "Published",
+    owner: "Arshdeep Kaur",
+    excerpt: "Moving from noisy CPU alerts to SLO-based burn-rate notifications.",
+  },
+];
+
+export const INITIAL_RESEARCH_BRIEFS: ResearchBrief[] = [
+  {
+    id: "res-301",
+    title: "Mid-Market SaaS DevOps Modernization Demand (Q4 2026)",
+    market: "B2B SaaS (50–300 employees)",
+    segment: "North America & UK",
+    createdAt: "Dec 1, 2026 · 08:50 AM IST",
+    summary:
+      "Mid-market SaaS teams are prioritizing cloud spend predictability and faster release recovery over net-new tooling migrations.",
+    evidence: [
+      {
+        id: "ev-1",
+        fact: "68% of surveyed cloud engineering teams cite unpredictable Kubernetes and observability spend as their top 2026 operational concern.",
+        sourceName: "CNCF Cloud Native FinOps Survey 2026",
+        sourceUrl: "https://www.cncf.io/reports/",
+        retrievedAt: "2026-11-28",
+        evidenceLevel: "High",
+      },
+      {
+        id: "ev-2",
+        fact: "Teams adopting standardized golden paths for CI/CD report 2.1x lower change failure rates across multi-service deployments.",
+        sourceName: "DORA State of DevOps Report",
+        sourceUrl: "https://dora.dev/research/",
+        retrievedAt: "2026-11-26",
+        evidenceLevel: "High",
+      },
+      {
+        id: "ev-3",
+        fact: "Hiring timelines for senior SREs in US/UK hubs average 74 days, increasing demand for fractional DevOps partners.",
+        sourceName: "DevOps Institute Upskilling Benchmark",
+        sourceUrl: "https://www.devopsinstitute.com/research/",
+        retrievedAt: "2026-11-24",
+        evidenceLevel: "Medium",
+      },
+    ],
+    aiRecommendations: [
+      "Lead outbound messaging with a fixed-scope 14-day Cloud Cost & CI/CD Diagnostic rather than open-ended retainer pitches.",
+      "Publish a LinkedIn carousel comparing internal SRE hiring lead time vs. fractional platform engineering ramp-up.",
+    ],
+  },
+];
+
+export const INITIAL_LEADS: LeadRecord[] = [
+  {
+    id: "lead-401",
+    name: "Priya Menon",
+    company: "CloudScale Health",
+    role: "VP of Engineering",
+    source: "LinkedIn Inbound · Kubernetes Checklist",
+    verifiedNeed: "Migrating 18 microservices to EKS before HIPAA audit in Q1 2027.",
+    fitRationale: "85-person engineering org with no dedicated platform team; high urgency and clear compliance milestone.",
+    owner: "Arshdeep Kaur",
+    stage: "Qualified",
+    nextFollowUp: "2026-11-30",
+    overdue: true,
+    outreachDraft:
+      "Hi Priya — thanks for downloading our Kubernetes upgrade checklist. Since CloudScale Health is preparing for your Q1 HIPAA audit on EKS, would a 20-minute architecture review this week be helpful to map out the compliance controls?",
+    outreachApproved: false,
+    notes: [
+      { date: "Nov 28, 2026", text: "Confirmed EKS migration scope and Q1 audit deadline on intro email." },
+    ],
+  },
+  {
+    id: "lead-402",
+    name: "Daniel Brooks",
+    company: "LedgerFlow Fintech",
+    role: "CTO",
+    source: "Market Research Brief #301",
+    verifiedNeed: "AWS staging and CI spend rose 34% in Q3; needs FinOps guardrails.",
+    fitRationale: "Series B fintech matching our core Terraform + FinOps advisory offer.",
+    owner: "Haman Thapa",
+    stage: "Contacted",
+    nextFollowUp: "2026-12-02",
+    overdue: false,
+    outreachDraft:
+      "Hi Daniel — noticed LedgerFlow is scaling multiple AWS environments quickly. We help Series B fintech teams add Terraform cost diffs directly into PRs so cloud spend stays predictable. Open to a quick walkthrough?",
+    outreachApproved: true,
+    notes: [
+      { date: "Nov 29, 2026", text: "Sent approved intro note via LinkedIn; awaiting reply." },
+    ],
+  },
+  {
+    id: "lead-403",
+    name: "Sonia Patel",
+    company: "MetricPulse AI",
+    role: "Head of Platform",
+    source: "Website Contact Form",
+    verifiedNeed: "Reduce CI pipeline duration from 28 minutes to under 10 minutes.",
+    fitRationale: "Direct fit for DevOpsMinders CI/CD acceleration sprint.",
+    owner: "Arshdeep Kaur",
+    stage: "Proposal",
+    nextFollowUp: "2026-12-03",
+    overdue: false,
+    outreachDraft:
+      "Hi Sonia — sharing the 3-week CI/CD acceleration proposal we discussed, including remote Docker caching and parallel test sharding milestones.",
+    outreachApproved: true,
+    notes: [
+      { date: "Nov 30, 2026", text: "Delivered technical scope and pricing summary." },
+    ],
+  },
+];
+
+export const INITIAL_ANALYTICS_PROVIDERS: AnalyticsProviderSummary[] = [
+  {
+    id: "prov-linkedin",
+    provider: "LinkedIn Company Page",
+    connected: true,
+    lastSynced: "Dec 1, 2026 · 11:30 AM IST",
+    impressions: 18420,
+    enquiries: 14,
+    conversionRate: "3.4%",
+    pipelineValue: "$42,000",
+  },
+  {
+    id: "prov-x",
+    provider: "X (Twitter)",
+    connected: false,
+  },
+  {
+    id: "prov-ga4",
+    provider: "Website Analytics (GA4)",
+    connected: true,
+    lastSynced: "Dec 1, 2026 · 11:25 AM IST",
+    impressions: 9640,
+    enquiries: 9,
+    conversionRate: "2.8%",
+    pipelineValue: "$28,500",
+  },
+  {
+    id: "prov-hubspot",
+    provider: "HubSpot CRM",
+    connected: false,
+  },
+];
+
+export const INITIAL_INTEGRATIONS: IntegrationItem[] = [
+  {
+    id: "int-linkedin",
+    name: "LinkedIn",
+    category: "Social",
+    status: "Connected",
+    accountLabel: "DevOpsMinders Official",
+    permissions: ["Read organization analytics", "Publish approved posts"],
+    oauthStartPath: "/api/integrations/linkedin/oauth/start",
+  },
+  {
+    id: "int-x",
+    name: "X (Twitter)",
+    category: "Social",
+    status: "Action Required",
+    accountLabel: "@devopsminders",
+    permissions: ["Publish approved threads", "Read post engagement"],
+    oauthStartPath: "/api/integrations/x/oauth/start",
+  },
+  {
+    id: "int-ga4",
+    name: "Google Analytics 4",
+    category: "CRM",
+    status: "Connected",
+    accountLabel: "devopsminders.com",
+    permissions: ["Read traffic and enquiry conversions"],
+    oauthStartPath: "/api/integrations/ga4/oauth/start",
+  },
+  {
+    id: "int-openai",
+    name: "AI Content Engine (Backend Managed)",
+    category: "AI Provider",
+    status: "Connected",
+    accountLabel: "Managed via server-side vault",
+    permissions: ["Generate draft copy", "Summarize sourced research"],
+    oauthStartPath: "/api/integrations/ai/status",
+  },
+];
+
+export const INITIAL_BRAND_PROFILE: BrandProfile = {
+  companyName: "DevOpsMinders",
+  tagline: "Reliable Cloud, FinOps & Platform Engineering for Growing SaaS Teams",
+  primaryAudience: "CTOs, VP Engineering, and DevOps Leads at B2B SaaS companies (50–300 employees)",
+  voiceGuidelines: "Clear, practical, evidence-backed, and calm. Avoid hype or unverified claims.",
+  defaultCta: "Book a 20-minute DevOps readiness audit",
+  timezone: "Asia/Kolkata",
+};
