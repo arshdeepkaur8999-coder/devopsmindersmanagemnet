@@ -14,6 +14,10 @@ export const metadata: Metadata = {
   title: "DevOpsMinders GrowthOS AI",
   description:
     "GrowthOS AI MVP — Content Studio, Publishing Calendar, Market Research, Leads & CRM, Analytics, and Brand Settings.",
+  icons: {
+    icon: "/devopsminders-logo.jpg",
+    apple: "/devopsminders-logo.jpg",
+  },
 };
 
 export default function RootLayout({

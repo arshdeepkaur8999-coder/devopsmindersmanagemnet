@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,7 +15,6 @@ import {
   PenSquare,
   Search,
   Settings,
-  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -93,8 +93,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href="/dashboard"
             className="flex items-center gap-2.5 overflow-hidden"
           >
-            <div className="w-9 h-9 rounded-[10px] bg-forest flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5 text-lemon" aria-hidden="true" />
+            <div className="w-9 h-9 rounded-[10px] bg-white border border-border-subtle p-0.5 flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
+              <Image
+                src="/devopsminders-logo.jpg"
+                alt={`${brand.companyName} logo`}
+                width={32}
+                height={32}
+                className="w-full h-full object-contain rounded-[7px]"
+                priority
+              />
             </div>
             {!collapsed && (
               <div className="leading-tight min-w-0">
@@ -170,9 +177,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           />
           <aside className="relative z-10 w-[264px] max-w-[85vw] bg-surface border-r border-border-subtle flex flex-col h-full">
             <div className="h-16 px-4 flex items-center justify-between border-b border-border-subtle">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-[10px] bg-forest flex items-center justify-center">
-                  <Sparkles className="w-5 h-5 text-lemon" aria-hidden="true" />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-[10px] bg-white border border-border-subtle p-0.5 flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
+                  <Image
+                    src="/devopsminders-logo.jpg"
+                    alt={`${brand.companyName} logo`}
+                    width={32}
+                    height={32}
+                    className="w-full h-full object-contain rounded-[7px]"
+                  />
                 </div>
                 <div className="leading-tight min-w-0">
                   <div className="text-sm font-semibold text-forest truncate">
@@ -222,15 +235,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Light Theme · MVP v1.0
             </span>
             <div className="flex items-center gap-2">
-              <div
-                aria-hidden="true"
-                className="w-8 h-8 rounded-full bg-forest text-lemon text-xs font-semibold flex items-center justify-center shrink-0"
-              >
-                DM
+              <div className="w-8 h-8 rounded-full bg-white border border-border-subtle p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                <Image
+                  src="/devopsminders-logo.jpg"
+                  alt={`${brand.companyName} workspace`}
+                  width={28}
+                  height={28}
+                  className="w-full h-full object-contain rounded-full"
+                />
               </div>
               <div className="hidden sm:block leading-tight">
                 <div className="text-xs font-semibold text-forest whitespace-nowrap">
-                  DevOpsMinders Team
+                  {brand.companyName} Team
                 </div>
                 <div className="text-[11px] text-muted-copy whitespace-nowrap">
                   Workspace Admin

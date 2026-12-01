@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { KeyRound, Link2, Save, ShieldCheck, Unplug } from "lucide-react";
 import {
   Button,
@@ -187,12 +188,25 @@ export default function SettingsPage() {
 
           <div className="lg:col-span-5 min-w-0">
             <Card className="p-4 sm:p-6 min-w-0">
-              <h2 className="text-lg font-semibold text-forest">
-                Brand Profile
-              </h2>
-              <p className="text-xs text-slate-copy mt-0.5">
-                Updates here guide future AI-generated drafts and workspace timezone.
-              </p>
+              <div className="flex items-center gap-3 pb-4 border-b border-border-subtle">
+                <div className="w-12 h-12 rounded-[12px] bg-white border border-border-subtle p-1 flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
+                  <Image
+                    src="/devopsminders-logo.jpg"
+                    alt={`${brandForm.companyName} logo`}
+                    width={40}
+                    height={40}
+                    className="w-full h-full object-contain rounded-[8px]"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-semibold text-forest truncate">
+                    Brand Profile
+                  </h2>
+                  <p className="text-xs text-slate-copy mt-0.5 truncate">
+                    {brandForm.companyName} · Guides future AI drafts &amp; timezone
+                  </p>
+                </div>
+              </div>
 
               <form onSubmit={handleSaveBrand} className="mt-5 space-y-4">
                 <div>
