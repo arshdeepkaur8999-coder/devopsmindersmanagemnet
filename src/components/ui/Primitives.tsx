@@ -27,7 +27,7 @@ export function Button({
   loadingText?: string;
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 font-medium rounded-[10px] transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed disabled:active:scale-100";
+    "inline-flex items-center justify-center gap-2 font-medium rounded-[10px] transition-all duration-150 ease-out hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100";
   const sizes =
     size === "sm" ? "min-h-[36px] px-3.5 text-sm" : "min-h-[42px] px-4 text-sm";
   const variants = {
@@ -68,7 +68,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`bg-surface border border-border-subtle rounded-[14px] ${className}`}
+      className={`bg-surface border border-border-subtle rounded-[14px] transition-all duration-200 ease-out hover:border-[#C9E6CF] hover:shadow-[0_4px_16px_rgba(36,71,53,0.05)] ${className}`}
     >
       {children}
     </div>
@@ -124,7 +124,7 @@ export function KpiCard({
   tone?: StatusTone;
 }) {
   const inner = (
-    <Card className="p-4 sm:p-5 h-full min-w-0 transition-colors hover:border-[#BFE6C7] flex flex-col justify-between gap-3">
+    <Card className="p-4 sm:p-5 h-full min-w-0 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#BFE6C7] hover:shadow-[0_6px_20px_rgba(36,71,53,0.08)] flex flex-col justify-between gap-3">
       <div className="flex items-start justify-between gap-2 min-w-0">
         <span className="text-xs sm:text-sm font-medium text-slate-copy break-words min-w-0">
           {label}
@@ -329,7 +329,7 @@ export function ConfirmModal({
       aria-labelledby="confirm-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#244735]/30 p-4 backdrop-blur-[1px]"
     >
-      <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-lg">
+      <Card className="animate-modal-in w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-lg">
         <div className="flex items-start justify-between gap-4 min-w-0">
           <h2
             id="confirm-modal-title"
@@ -393,7 +393,7 @@ export function ToastBanner({
   return (
     <div
       role="status"
-      className={`flex items-start sm:items-center justify-between gap-3 px-4 py-3 rounded-[10px] border text-sm font-medium min-w-0 ${styles[tone]}`}
+      className={`animate-toast-in flex items-start sm:items-center justify-between gap-3 px-4 py-3 rounded-[10px] border text-sm font-medium min-w-0 ${styles[tone]}`}
     >
       <span className="break-words min-w-0">{message}</span>
       <button

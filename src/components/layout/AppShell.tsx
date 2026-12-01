@@ -51,10 +51,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
             title={isCollapsed ? item.label : undefined}
             aria-current={active ? "page" : undefined}
-            className={`relative flex items-center gap-3 rounded-[10px] px-3 min-h-[42px] text-sm transition-colors ${
+            className={`relative flex items-center gap-3 rounded-[10px] px-3 min-h-[42px] text-sm transition-all duration-150 ease-out ${
               active
-                ? "bg-soft-green text-forest font-semibold"
-                : "text-slate-copy hover:bg-offwhite hover:text-forest font-medium"
+                ? "bg-soft-green text-forest font-semibold shadow-2xs"
+                : "text-slate-copy hover:bg-offwhite hover:text-forest hover:translate-x-0.5 font-medium"
             } ${isCollapsed ? "justify-center px-2" : ""}`}
           >
             {active && (
@@ -240,7 +240,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 min-w-0 overflow-x-clip">
+        <main
+          key={pathname}
+          className="animate-page-in flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 min-w-0 overflow-x-clip"
+        >
           {children}
         </main>
       </div>
