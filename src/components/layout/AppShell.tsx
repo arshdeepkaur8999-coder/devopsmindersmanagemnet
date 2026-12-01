@@ -30,11 +30,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [booting, setBooting] = useState(true);
+  const [routeTransitioning, setRouteTransitioning] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => setBooting(false), 450);
     return () => window.clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    const startTimer = window.setTimeout(() => setRouteTransitioning(true), 0);
+    const endTimer = window.setTimeout(() => setRouteTransitioning(false), 220);
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearTimeout(endTimer);
+    };
+  }, [pathname]);
 
   const currentNav =
     NAV_ITEMS.find((item) => item.href === pathname) ?? NAV_ITEMS[0];
@@ -172,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Clean Minimal Top Bar matching wireframe: Page Title left, Search / Help / AK right */}
         <header className="relative h-16 sm:h-[72px] bg-surface border-b border-border-subtle px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20 min-w-0">
-          {isRefreshingData && (
+          {(isRefreshingData || routeTransitioning) && (
             <div
               aria-hidden="true"
               className="absolute bottom-0 left-0 right-0 h-[3px] bg-soft-green overflow-hidden"
@@ -221,7 +231,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex-1 w-full max-w-[1320px] mx-auto px-3 sm:px-8 py-5 sm:py-8 min-w-0 overflow-x-clip">
-          {children}
+          <div key={pathname} className="animate-route-enter">
+            {children}
+          </div>
         </main>
       </div>
 

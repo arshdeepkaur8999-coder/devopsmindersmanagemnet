@@ -239,7 +239,7 @@ export function SlideDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-[#244735]/25"
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-      <div className="relative z-10 w-full max-w-full sm:max-w-xl bg-surface border-l border-border-subtle h-full flex flex-col shadow-xl">
+      <div className="animate-drawer-in relative z-10 w-full max-w-full sm:max-w-xl bg-surface border-l border-border-subtle h-full flex flex-col shadow-xl">
         <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-border-subtle flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-semibold text-forest break-words">
