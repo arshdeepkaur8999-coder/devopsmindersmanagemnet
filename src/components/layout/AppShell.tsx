@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -29,6 +29,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [booting, setBooting] = useState(true);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setBooting(false), 450);
+    return () => window.clearTimeout(t);
+  }, []);
 
   const currentNav =
     NAV_ITEMS.find((item) => item.href === pathname) ?? NAV_ITEMS[0];
@@ -107,6 +113,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex bg-offwhite text-forest">
+      {/* Branded App-Open / Refresh Loader */}
+      {booting && (
+        <div
+          role="status"
+          aria-label="Loading workspace"
+          className="fixed inset-0 z-[70] bg-offwhite flex flex-col items-center justify-center p-6 text-center"
+        >
+          <div className="w-16 h-16 rounded-[16px] bg-white border border-border-subtle p-1.5 flex items-center justify-center shadow-md mb-4">
+            <Image
+              src="/devopsminders-logo.jpg"
+              alt={`${brand.companyName} logo`}
+              width={52}
+              height={52}
+              className="w-full h-full object-contain rounded-[10px]"
+              priority
+            />
+          </div>
+          <div className="text-base font-bold tracking-wide text-forest uppercase">
+            {brand.companyName}
+          </div>
+          <div className="text-xs font-medium text-slate-copy mt-0.5">
+            GrowthOS AI · Preparing workspace...
+          </div>
+          <div className="mt-4 w-48 h-2 rounded-full bg-soft-green border border-border-subtle overflow-hidden">
+            <div className="h-full w-2/3 rounded-full bg-lemon border-r-2 border-forest animate-pulse" />
+          </div>
+        </div>
+      )}
       {/* Desktop Sidebar — Clean White Surface */}
       <aside className="hidden md:flex flex-col w-[248px] bg-surface border-r border-border-subtle shrink-0">
         {renderSidebarContent()}
