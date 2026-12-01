@@ -15,13 +15,8 @@ const NAV_ITEMS = [
   { label: "Leads & CRM", href: "/leads", title: "Leads & CRM" },
   { label: "Analytics", href: "/analytics", title: "Analytics" },
   {
-    label: "Integrations",
+    label: "Integrations & Settings",
     href: "/settings",
-    title: "Integrations & Brand Settings",
-  },
-  {
-    label: "Brand Settings",
-    href: "/settings#brand",
     title: "Integrations & Brand Settings",
   },
 ];
@@ -73,19 +68,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Clean text navigation matching wireframe */}
       <nav aria-label="Main navigation" className="flex-1 px-4 space-y-1.5">
         {NAV_ITEMS.map((item) => {
-          const isBrandLink = item.href === "/settings#brand";
-          const active = !isBrandLink && pathname === item.href;
+          const active =
+            pathname === item.href ||
+            (item.href !== "/dashboard" && pathname.startsWith(item.href));
 
           return (
             <Link
-              key={item.label}
+              key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
               aria-current={active ? "page" : undefined}
-              className={`relative flex items-center rounded-[10px] px-4 min-h-[42px] text-[15px] transition-all duration-150 ${
+              className={`relative flex items-center rounded-[10px] px-4 min-h-[42px] text-[15px] transition-colors duration-100 ${
                 active
                   ? "bg-[#DFF0E3] text-forest font-semibold"
-                  : "text-slate-copy hover:bg-offwhite hover:text-forest hover:translate-x-0.5 font-normal"
+                  : "text-slate-copy hover:bg-offwhite hover:text-forest font-normal"
               }`}
             >
               {active && (
@@ -200,10 +196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <main
-          key={pathname}
-          className="animate-page-in flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-8 py-6 sm:py-8 min-w-0 overflow-x-clip"
-        >
+        <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-8 py-6 sm:py-8 min-w-0 overflow-x-clip">
           {children}
         </main>
       </div>
@@ -214,7 +207,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           role="dialog"
           aria-modal="true"
           aria-label="Quick navigation search"
-          className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-[#244735]/25 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-[#244735]/25 p-4"
         >
           <div
             className="fixed inset-0"

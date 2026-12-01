@@ -232,10 +232,10 @@ export function SlideDrawer({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex justify-end bg-[#244735]/25 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex justify-end bg-[#244735]/25"
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-      <div className="animate-modal-in relative z-10 w-full max-w-xl bg-surface border-l border-border-subtle h-full flex flex-col shadow-xl">
+      <div className="relative z-10 w-full max-w-xl bg-surface border-l border-border-subtle h-full flex flex-col shadow-xl">
         <div className="px-6 py-5 border-b border-border-subtle flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-forest break-words">
@@ -378,9 +378,9 @@ export function ConfirmModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#244735]/30 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#244735]/30 p-4"
     >
-      <Card className="animate-modal-in w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-lg">
+      <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-lg">
         <div className="flex items-start justify-between gap-4 min-w-0">
           <h2
             id="confirm-modal-title"

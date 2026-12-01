@@ -15,8 +15,14 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export default function DashboardPage() {
-  const { drafts, calendarPosts, leads, analyticsProviders, activity } =
-    useWorkspace();
+  const {
+    drafts,
+    calendarPosts,
+    leads,
+    analyticsProviders,
+    integrations,
+    activity,
+  } = useWorkspace();
   const [drawer, setDrawer] = useState<null | "tasks" | "activity">(null);
 
   const draftsInReview = drafts.filter(
@@ -31,9 +37,8 @@ export default function DashboardPage() {
   const connectedEnquiries = analyticsProviders
     .filter((p) => p.connected)
     .reduce((sum, p) => sum + (p.enquiries ?? 0), 0);
-  const linkedinConnected = analyticsProviders.find(
-    (p) => p.id === "prov-linkedin"
-  )?.connected;
+  const socialChannels = integrations.filter((i) => i.category === "Social");
+  const connectedSocial = socialChannels.filter((i) => i.status === "Connected");
 
   return (
     <div className="space-y-6">
@@ -82,9 +87,9 @@ export default function DashboardPage() {
           title="Growth snapshot"
           lines={[
             `Verified enquiries: ${connectedEnquiries}`,
-            linkedinConnected
-              ? "LinkedIn connected & syncing real engagement"
-              : "Connect LinkedIn to see engagement",
+            connectedSocial.length > 0
+              ? `Social channels connected: ${connectedSocial.length} of ${socialChannels.length} (${connectedSocial.map((s) => s.name).join(", ")})`
+              : "Social channels connected: 0 — connect in Settings",
             "Use real metrics only",
           ]}
           actionLabel="Analytics"

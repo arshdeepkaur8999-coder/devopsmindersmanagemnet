@@ -26,9 +26,7 @@ export default function LeadsCrmPage() {
   >(null);
   const [selectedId, setSelectedId] = useState<string>(leads[0]?.id ?? "");
   const [followUpNote, setFollowUpNote] = useState("");
-  const [isSavingFollowUp, setIsSavingFollowUp] = useState(false);
   const [confirmOutreachOpen, setConfirmOutreachOpen] = useState(false);
-  const [isApproving, setIsApproving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const selectedLead = leads.find((l) => l.id === selectedId) ?? leads[0];
@@ -40,25 +38,17 @@ export default function LeadsCrmPage() {
 
   const handleCompleteFollowUp = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedLead || !followUpNote.trim() || isSavingFollowUp) return;
-    setIsSavingFollowUp(true);
-    window.setTimeout(() => {
-      completeLeadFollowUp(selectedLead.id, followUpNote.trim());
-      setFollowUpNote("");
-      setIsSavingFollowUp(false);
-      setToast(`Recorded follow-up notes for ${selectedLead.name}.`);
-    }, 400);
+    if (!selectedLead || !followUpNote.trim()) return;
+    completeLeadFollowUp(selectedLead.id, followUpNote.trim());
+    setFollowUpNote("");
+    setToast(`Recorded follow-up notes for ${selectedLead.name}.`);
   };
 
   const handleApproveOutreach = () => {
-    if (!selectedLead || isApproving) return;
-    setIsApproving(true);
-    window.setTimeout(() => {
-      approveLeadOutreach(selectedLead.id);
-      setIsApproving(false);
-      setConfirmOutreachOpen(false);
-      setToast(`Outreach draft approved for ${selectedLead.name}.`);
-    }, 450);
+    if (!selectedLead) return;
+    approveLeadOutreach(selectedLead.id);
+    setConfirmOutreachOpen(false);
+    setToast(`Outreach draft approved for ${selectedLead.name}.`);
   };
 
   return (
@@ -334,12 +324,7 @@ export default function LeadsCrmPage() {
                 className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest placeholder:text-muted-copy"
               />
             </div>
-            <Button
-              type="submit"
-              className="w-full"
-              loading={isSavingFollowUp}
-              loadingText="Recording..."
-            >
+            <Button type="submit" className="w-full">
               <ClipboardCheck className="w-4 h-4" />
               Mark follow-up complete
             </Button>
@@ -349,7 +334,6 @@ export default function LeadsCrmPage() {
 
       <ConfirmModal
         open={confirmOutreachOpen}
-        loading={isApproving}
         title="Approve outreach draft?"
         description={`Confirm that the message to ${selectedLead?.name} uses verified facts only.`}
         confirmLabel="Approve draft"
