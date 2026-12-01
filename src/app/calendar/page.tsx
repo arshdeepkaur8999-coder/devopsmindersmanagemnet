@@ -45,6 +45,7 @@ export default function PublishingCalendarPage() {
   const [confirmAction, setConfirmAction] = useState<
     null | { type: "reschedule" } | { type: "retry" }
   >(null);
+  const [isConfirming, setIsConfirming] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const filteredPosts = calendarPosts.filter((p) => {
@@ -64,19 +65,23 @@ export default function PublishingCalendarPage() {
   };
 
   const handleConfirm = () => {
-    if (!selectedPost || !confirmAction) return;
-    if (confirmAction.type === "reschedule") {
-      reschedulePost(selectedPost.id, newDate, newTime);
-      setToast(
-        `Rescheduled "${selectedPost.title}" to ${newDate} at ${newTime} (${brand.timezone}).`
-      );
-    } else if (confirmAction.type === "retry") {
-      retryFailedPost(selectedPost.id);
-      setToast(
-        `Safe retry queued for "${selectedPost.title}". Preserved draft is now Scheduled.`
-      );
-    }
-    setConfirmAction(null);
+    if (!selectedPost || !confirmAction || isConfirming) return;
+    setIsConfirming(true);
+    window.setTimeout(() => {
+      if (confirmAction.type === "reschedule") {
+        reschedulePost(selectedPost.id, newDate, newTime);
+        setToast(
+          `Rescheduled "${selectedPost.title}" to ${newDate} at ${newTime} (${brand.timezone}).`
+        );
+      } else if (confirmAction.type === "retry") {
+        retryFailedPost(selectedPost.id);
+        setToast(
+          `Safe retry queued for "${selectedPost.title}". Preserved draft is now Scheduled.`
+        );
+      }
+      setIsConfirming(false);
+      setConfirmAction(null);
+    }, 450);
   };
 
   return (
@@ -339,6 +344,7 @@ export default function PublishingCalendarPage() {
 
       <ConfirmModal
         open={confirmAction !== null}
+        loading={isConfirming}
         title={
           confirmAction?.type === "retry"
             ? "Confirm Safe Retry"

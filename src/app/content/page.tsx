@@ -56,6 +56,9 @@ export default function ContentStudioPage() {
 
   const [toast, setToast] = useState<string | null>(null);
   const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
+  const [busyAction, setBusyAction] = useState<
+    null | "save" | "submit" | "approve" | "publish"
+  >(null);
 
   const activeDraft = drafts.find((d) => d.id === selectedId) ?? drafts[0];
 
@@ -143,31 +146,51 @@ export default function ContentStudioPage() {
   };
 
   const handleSave = () => {
-    if (!activeDraft) return;
-    setToast(`Saved edits to "${activeDraft.title}".`);
+    if (!activeDraft || busyAction) return;
+    setBusyAction("save");
+    const t = window.setTimeout(() => {
+      setBusyAction(null);
+      setToast(`Saved edits to "${activeDraft.title}".`);
+    }, 350);
+    timersRef.current.push(t);
   };
 
   const handleSubmitForApproval = () => {
-    if (!activeDraft) return;
-    updateDraft(activeDraft.id, { status: "In Review" });
-    setToast(
-      "Draft submitted for human approval. Publishing remains disabled until approved."
-    );
+    if (!activeDraft || busyAction) return;
+    setBusyAction("submit");
+    const t = window.setTimeout(() => {
+      updateDraft(activeDraft.id, { status: "In Review" });
+      setBusyAction(null);
+      setToast(
+        "Draft submitted for human approval. Publishing remains disabled until approved."
+      );
+    }, 400);
+    timersRef.current.push(t);
   };
 
   const handleApprove = () => {
-    if (!activeDraft) return;
-    updateDraft(activeDraft.id, { status: "Approved" });
-    setToast("Draft approved. Publish action is now unlocked.");
+    if (!activeDraft || busyAction) return;
+    setBusyAction("approve");
+    const t = window.setTimeout(() => {
+      updateDraft(activeDraft.id, { status: "Approved" });
+      setBusyAction(null);
+      setToast("Draft approved. Publish action is now unlocked.");
+    }, 400);
+    timersRef.current.push(t);
   };
 
   const handleConfirmPublish = () => {
-    if (!activeDraft) return;
-    publishDraft(activeDraft.id);
-    setConfirmPublishOpen(false);
-    setToast(
-      `Published "${activeDraft.title}" to ${activeDraft.platform} and recorded on Publishing Calendar.`
-    );
+    if (!activeDraft || busyAction) return;
+    setBusyAction("publish");
+    const t = window.setTimeout(() => {
+      publishDraft(activeDraft.id);
+      setBusyAction(null);
+      setConfirmPublishOpen(false);
+      setToast(
+        `Published "${activeDraft.title}" to ${activeDraft.platform} and recorded on Publishing Calendar.`
+      );
+    }, 550);
+    timersRef.current.push(t);
   };
 
   const progressPct = Math.round(
@@ -578,6 +601,8 @@ export default function ContentStudioPage() {
                       <Button
                         variant="secondary"
                         disabled={isStreaming}
+                        loading={busyAction === "save"}
+                        loadingText="Saving..."
                         onClick={handleSave}
                       >
                         <Save className="w-4 h-4" />
@@ -587,13 +612,20 @@ export default function ContentStudioPage() {
                         <Button
                           variant="secondary"
                           disabled={isStreaming}
+                          loading={busyAction === "submit"}
+                          loadingText="Submitting..."
                           onClick={handleSubmitForApproval}
                         >
                           Submit for Approval
                         </Button>
                       )}
                       {activeDraft.status === "In Review" && (
-                        <Button variant="secondary" onClick={handleApprove}>
+                        <Button
+                          variant="secondary"
+                          loading={busyAction === "approve"}
+                          loadingText="Approving..."
+                          onClick={handleApprove}
+                        >
                           <CheckCircle2 className="w-4 h-4" />
                           Approve Draft
                         </Button>
@@ -619,6 +651,7 @@ export default function ContentStudioPage() {
 
       <ConfirmModal
         open={confirmPublishOpen}
+        loading={busyAction === "publish"}
         title="Confirm Content Publication"
         description={`Publish "${activeDraft?.title}" to ${activeDraft?.platform} immediately? This action will make the post visible externally.`}
         confirmLabel="Confirm & Publish"

@@ -26,30 +26,47 @@ export default function SettingsPage() {
   const [brandForm, setBrandForm] = useState<BrandProfile>(brand);
   const [disconnectTarget, setDisconnectTarget] =
     useState<IntegrationItem | null>(null);
+  const [connectingId, setConnectingId] = useState<string | null>(null);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
+  const [isSavingBrand, setIsSavingBrand] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const handleOAuthConnect = (item: IntegrationItem) => {
-    connectIntegration(item.id);
-    setToast(
-      `Initiated backend OAuth flow (${item.oauthStartPath}) and connected ${item.name}. Analytics updated.`
-    );
+    if (connectingId) return;
+    setConnectingId(item.id);
+    window.setTimeout(() => {
+      connectIntegration(item.id);
+      setConnectingId(null);
+      setToast(
+        `Initiated backend OAuth flow (${item.oauthStartPath}) and connected ${item.name}. Analytics updated.`
+      );
+    }, 600);
   };
 
   const handleConfirmDisconnect = () => {
-    if (!disconnectTarget) return;
-    disconnectIntegration(disconnectTarget.id);
-    setToast(
-      `Disconnected ${disconnectTarget.name}. Analytics will now display "Not connected" for this channel.`
-    );
-    setDisconnectTarget(null);
+    if (!disconnectTarget || isDisconnecting) return;
+    setIsDisconnecting(true);
+    window.setTimeout(() => {
+      disconnectIntegration(disconnectTarget.id);
+      setIsDisconnecting(false);
+      setToast(
+        `Disconnected ${disconnectTarget.name}. Analytics will now display "Not connected" for this channel.`
+      );
+      setDisconnectTarget(null);
+    }, 450);
   };
 
   const handleSaveBrand = (e: React.FormEvent) => {
     e.preventDefault();
-    updateBrandProfile(brandForm);
-    setToast(
-      "Brand profile saved. Changes apply to workspace timezone and all future generated content."
-    );
+    if (isSavingBrand) return;
+    setIsSavingBrand(true);
+    window.setTimeout(() => {
+      updateBrandProfile(brandForm);
+      setIsSavingBrand(false);
+      setToast(
+        "Brand profile saved. Changes apply to workspace timezone and all future generated content."
+      );
+    }, 450);
   };
 
   return (
@@ -151,6 +168,8 @@ export default function SettingsPage() {
                       ) : (
                         <Button
                           size="sm"
+                          loading={connectingId === item.id}
+                          loadingText="Connecting..."
                           onClick={() => handleOAuthConnect(item)}
                         >
                           <Link2 className="w-4 h-4" />
@@ -298,7 +317,12 @@ export default function SettingsPage() {
                   </select>
                 </div>
 
-                <Button type="submit" className="w-full">
+                <Button
+                  type="submit"
+                  className="w-full"
+                  loading={isSavingBrand}
+                  loadingText="Saving Profile..."
+                >
                   <Save className="w-4 h-4" />
                   Save Brand Profile
                 </Button>
@@ -310,6 +334,7 @@ export default function SettingsPage() {
 
       <ConfirmModal
         open={disconnectTarget !== null}
+        loading={isDisconnecting}
         title={`Disconnect ${disconnectTarget?.name}?`}
         description={`Disconnecting ${disconnectTarget?.name} will pause scheduled publishing and analytics sync for this channel until reconnected via backend OAuth.`}
         confirmLabel="Confirm Disconnect"

@@ -14,21 +14,27 @@ import type { ScreenStateMode, StatusTone } from "@/lib/types";
 export function Button({
   variant = "primary",
   size = "md",
+  loading = false,
+  loadingText,
+  disabled,
   className = "",
+  children,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "danger" | "ghost";
   size?: "sm" | "md";
+  loading?: boolean;
+  loadingText?: string;
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 font-medium rounded-[10px] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+    "inline-flex items-center justify-center gap-2 font-medium rounded-[10px] transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed disabled:active:scale-100";
   const sizes =
     size === "sm" ? "min-h-[36px] px-3.5 text-sm" : "min-h-[42px] px-4 text-sm";
   const variants = {
     primary:
-      "bg-lemon text-forest hover:bg-lemon-hover border border-[#c7dc37] font-semibold",
+      "bg-lemon text-forest hover:bg-lemon-hover border border-[#c7dc37] font-semibold shadow-xs hover:shadow-sm",
     secondary:
-      "bg-surface text-forest hover:bg-soft-green border border-border-subtle",
+      "bg-surface text-forest hover:bg-soft-green border border-border-subtle shadow-2xs hover:shadow-xs",
     danger:
       "bg-[#FDECEC] text-[#9E2A2B] hover:bg-[#fbdada] border border-[#F4C2C2]",
     ghost: "bg-transparent text-slate-copy hover:bg-soft-green hover:text-forest",
@@ -36,9 +42,20 @@ export function Button({
 
   return (
     <button
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={`${base} ${sizes} ${variants[variant]} ${className}`}
       {...props}
-    />
+    >
+      {loading ? (
+        <>
+          <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+          <span>{loadingText ?? "Processing..."}</span>
+        </>
+      ) : (
+        children
+      )}
+    </button>
   );
 }
 
@@ -290,6 +307,7 @@ export function ConfirmModal({
   description,
   confirmLabel = "Confirm",
   confirmVariant = "primary",
+  loading = false,
   onConfirm,
   onCancel,
 }: {
@@ -298,6 +316,7 @@ export function ConfirmModal({
   description: string;
   confirmLabel?: string;
   confirmVariant?: "primary" | "danger";
+  loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -320,9 +339,10 @@ export function ConfirmModal({
           </h2>
           <button
             type="button"
+            disabled={loading}
             onClick={onCancel}
             aria-label="Close confirmation dialog"
-            className="p-1 rounded-md text-slate-copy hover:bg-soft-green hover:text-forest cursor-pointer shrink-0"
+            className="p-1 rounded-md text-slate-copy hover:bg-soft-green hover:text-forest cursor-pointer shrink-0 disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -331,10 +351,21 @@ export function ConfirmModal({
           {description}
         </p>
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
-          <Button variant="secondary" className="w-full sm:w-auto" onClick={onCancel}>
+          <Button
+            variant="secondary"
+            className="w-full sm:w-auto"
+            disabled={loading}
+            onClick={onCancel}
+          >
             Cancel
           </Button>
-          <Button variant={confirmVariant} className="w-full sm:w-auto" onClick={onConfirm}>
+          <Button
+            variant={confirmVariant}
+            className="w-full sm:w-auto"
+            loading={loading}
+            loadingText="Processing..."
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
         </div>
