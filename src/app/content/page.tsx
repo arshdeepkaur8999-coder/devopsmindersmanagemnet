@@ -40,12 +40,12 @@ export default function ContentStudioPage() {
   const [stateMode, setStateMode] = useState<ScreenStateMode>("ready");
   const [selectedId, setSelectedId] = useState<string>(drafts[0]?.id ?? "");
 
-  const [topic, setTopic] = useState("Cloud cost governance in Kubernetes");
-  const [audience, setAudience] = useState(brand.primaryAudience);
+  const [topic, setTopic] = useState("");
+  const [audience, setAudience] = useState("");
   const [platform, setPlatform] = useState<ContentDraft["platform"]>("LinkedIn");
   const [format, setFormat] = useState<ContentDraft["format"]>("Carousel");
   const [tone, setTone] = useState<ContentDraft["tone"]>("Technical");
-  const [cta, setCta] = useState(brand.defaultCta);
+  const [cta, setCta] = useState("");
 
   // AI generation loading + streaming animation state
   const [isGenerating, setIsGenerating] = useState(false);
@@ -84,8 +84,8 @@ export default function ContentStudioPage() {
     setGenerationStep(0);
 
     const cleanTopic = topic.trim() || "Untitled GrowthOS Draft";
-    const cleanAudience = audience.trim();
-    const cleanCta = cta.trim();
+    const cleanAudience = audience.trim() || brand.primaryAudience;
+    const cleanCta = cta.trim() || brand.defaultCta;
 
     const fullBody = `Topic: ${cleanTopic}\nAudience: ${cleanAudience}\n\n1. Start with observable baseline metrics before introducing new tooling.\n2. Pair engineering velocity with automated guardrails so reliability scales with headcount.\n3. Review infrastructure spend and deployment frequency together every sprint.\n\nNext step: ${cleanCta}`;
 
@@ -110,6 +110,9 @@ export default function ContentStudioPage() {
 
       addDraft(generated);
       setSelectedId(newId);
+      setTopic("");
+      setAudience("");
+      setCta("");
       setIsGenerating(false);
       setIsStreaming(true);
       setStreamedText("");
@@ -244,9 +247,10 @@ export default function ContentStudioPage() {
                     type="text"
                     required
                     disabled={isGenerating}
+                    placeholder="e.g. Cloud cost governance in Kubernetes"
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest disabled:opacity-60"
+                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy disabled:opacity-60"
                   />
                 </div>
 
@@ -262,9 +266,10 @@ export default function ContentStudioPage() {
                     type="text"
                     required
                     disabled={isGenerating}
+                    placeholder={`e.g. ${brand.primaryAudience}`}
                     value={audience}
                     onChange={(e) => setAudience(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest disabled:opacity-60"
+                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy disabled:opacity-60"
                   />
                 </div>
 
@@ -350,9 +355,10 @@ export default function ContentStudioPage() {
                     id="cs-cta"
                     type="text"
                     disabled={isGenerating}
+                    placeholder={`e.g. ${brand.defaultCta}`}
                     value={cta}
                     onChange={(e) => setCta(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest disabled:opacity-60"
+                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy disabled:opacity-60"
                   />
                 </div>
 

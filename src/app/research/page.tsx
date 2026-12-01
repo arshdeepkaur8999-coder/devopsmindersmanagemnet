@@ -41,11 +41,9 @@ export default function MarketResearchPage() {
     researchBriefs[0]?.id ?? ""
   );
 
-  const [market, setMarket] = useState("Cloud-native Healthcare SaaS");
-  const [segment, setSegment] = useState("Series A–C · US & Europe");
-  const [question, setQuestion] = useState(
-    "What DevOps compliance bottlenecks delay enterprise deals?"
-  );
+  const [market, setMarket] = useState("");
+  const [segment, setSegment] = useState("");
+  const [question, setQuestion] = useState("");
 
   const [isResearching, setIsResearching] = useState(false);
   const [researchStep, setResearchStep] = useState(0);
@@ -104,6 +102,9 @@ export default function MarketResearchPage() {
       };
       addResearchBrief(newBrief);
       setSelectedId(id);
+      setMarket("");
+      setSegment("");
+      setQuestion("");
       setIsResearching(false);
       setToast(`Saved new market research brief: "${newBrief.title}".`);
     }, 1650);
@@ -183,9 +184,10 @@ export default function MarketResearchPage() {
                     type="text"
                     required
                     disabled={isResearching}
+                    placeholder="e.g. Cloud-native Healthcare SaaS"
                     value={market}
                     onChange={(e) => setMarket(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest disabled:opacity-60"
+                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy disabled:opacity-60"
                   />
                 </div>
 
@@ -201,9 +203,10 @@ export default function MarketResearchPage() {
                     type="text"
                     required
                     disabled={isResearching}
+                    placeholder="e.g. Series A–C · US & Europe"
                     value={segment}
                     onChange={(e) => setSegment(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest disabled:opacity-60"
+                    className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy disabled:opacity-60"
                   />
                 </div>
 
@@ -219,9 +222,10 @@ export default function MarketResearchPage() {
                     rows={3}
                     required
                     disabled={isResearching}
+                    placeholder="e.g. What DevOps compliance bottlenecks delay enterprise deals?"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    className="w-full p-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest disabled:opacity-60"
+                    className="w-full p-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy disabled:opacity-60"
                   />
                 </div>
 
