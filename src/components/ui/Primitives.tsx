@@ -85,9 +85,9 @@ export function StatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border ${styles[tone]}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border whitespace-nowrap shrink-0 ${styles[tone]}`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full ${dots[tone]}`} aria-hidden="true" />
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dots[tone]}`} aria-hidden="true" />
       {label}
     </span>
   );
@@ -107,9 +107,11 @@ export function KpiCard({
   tone?: StatusTone;
 }) {
   const inner = (
-    <Card className="p-5 h-full transition-colors hover:border-[#BFE6C7] flex flex-col justify-between gap-3">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-medium text-slate-copy">{label}</span>
+    <Card className="p-4 sm:p-5 h-full min-w-0 transition-colors hover:border-[#BFE6C7] flex flex-col justify-between gap-3">
+      <div className="flex items-start justify-between gap-2 min-w-0">
+        <span className="text-xs sm:text-sm font-medium text-slate-copy break-words min-w-0">
+          {label}
+        </span>
         {tone && (
           <StatusBadge
             label={
@@ -125,11 +127,11 @@ export function KpiCard({
           />
         )}
       </div>
-      <div>
-        <div className="text-3xl font-semibold tracking-tight text-forest">
+      <div className="min-w-0">
+        <div className="text-2xl sm:text-[28px] lg:text-3xl font-semibold tracking-tight text-forest break-words leading-tight">
           {value}
         </div>
-        <p className="text-xs text-muted-copy mt-1">{caption}</p>
+        <p className="text-xs text-muted-copy mt-1 break-words">{caption}</p>
       </div>
     </Card>
   );
@@ -158,19 +160,19 @@ export function PageHeader({
   onStateModeChange?: (mode: ScreenStateMode) => void;
 }) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between pb-6 border-b border-border-subtle">
-      <div>
-        <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight text-forest leading-tight">
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between pb-5 sm:pb-6 border-b border-border-subtle min-w-0">
+      <div className="min-w-0 flex-1">
+        <h1 className="text-2xl sm:text-[28px] lg:text-[32px] font-semibold tracking-tight text-forest leading-tight break-words">
           {title}
         </h1>
-        <p className="text-sm sm:text-[15px] text-slate-copy mt-1.5 max-w-2xl">
+        <p className="text-sm sm:text-[15px] text-slate-copy mt-1.5 max-w-2xl leading-relaxed break-words">
           {description}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 shrink-0">
         {stateMode && onStateModeChange && (
-          <label className="inline-flex items-center gap-2 text-xs text-slate-copy bg-surface border border-border-subtle rounded-[10px] px-2.5 min-h-[42px]">
-            <span className="font-medium">Preview state:</span>
+          <label className="inline-flex items-center justify-between sm:justify-start gap-2 text-xs text-slate-copy bg-surface border border-border-subtle rounded-[10px] px-3 min-h-[42px]">
+            <span className="font-medium shrink-0">Preview state:</span>
             <select
               aria-label="Preview screen state"
               value={stateMode}
@@ -308,11 +310,11 @@ export function ConfirmModal({
       aria-labelledby="confirm-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#244735]/30 p-4 backdrop-blur-[1px]"
     >
-      <Card className="w-full max-w-md p-6 shadow-lg">
-        <div className="flex items-start justify-between gap-4">
+      <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-lg">
+        <div className="flex items-start justify-between gap-4 min-w-0">
           <h2
             id="confirm-modal-title"
-            className="text-lg font-semibold text-forest"
+            className="text-base sm:text-lg font-semibold text-forest break-words min-w-0"
           >
             {title}
           </h2>
@@ -320,19 +322,19 @@ export function ConfirmModal({
             type="button"
             onClick={onCancel}
             aria-label="Close confirmation dialog"
-            className="p-1 rounded-md text-slate-copy hover:bg-soft-green hover:text-forest cursor-pointer"
+            className="p-1 rounded-md text-slate-copy hover:bg-soft-green hover:text-forest cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <p className="text-sm text-slate-copy mt-2 leading-relaxed">
+        <p className="text-sm text-slate-copy mt-2 leading-relaxed break-words">
           {description}
         </p>
-        <div className="mt-6 flex items-center justify-end gap-2.5">
-          <Button variant="secondary" onClick={onCancel}>
+        <div className="mt-6 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+          <Button variant="secondary" className="w-full sm:w-auto" onClick={onCancel}>
             Cancel
           </Button>
-          <Button variant={confirmVariant} onClick={onConfirm}>
+          <Button variant={confirmVariant} className="w-full sm:w-auto" onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>
@@ -360,14 +362,14 @@ export function ToastBanner({
   return (
     <div
       role="status"
-      className={`flex items-center justify-between gap-3 px-4 py-3 rounded-[10px] border text-sm font-medium ${styles[tone]}`}
+      className={`flex items-start sm:items-center justify-between gap-3 px-4 py-3 rounded-[10px] border text-sm font-medium min-w-0 ${styles[tone]}`}
     >
-      <span>{message}</span>
+      <span className="break-words min-w-0">{message}</span>
       <button
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss notification"
-        className="p-1 rounded hover:bg-black/5 cursor-pointer"
+        className="p-1 rounded hover:bg-black/5 cursor-pointer shrink-0"
       >
         <X className="w-4 h-4" />
       </button>

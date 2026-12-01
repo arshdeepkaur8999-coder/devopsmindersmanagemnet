@@ -79,7 +79,7 @@ export default function SettingsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-4 min-w-0">
             <Card className="p-4 bg-soft-green/70 border-light-green flex items-start gap-3">
               <ShieldCheck className="w-5 h-5 text-forest shrink-0 mt-0.5" />
               <div className="text-xs text-forest leading-relaxed">
@@ -99,7 +99,7 @@ export default function SettingsPage() {
                     key={item.id}
                     className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/50 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
                   >
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-forest">
                           {item.name}
@@ -126,7 +126,7 @@ export default function SettingsPage() {
                       <p className="text-xs text-muted-copy">
                         Permissions: {item.permissions.join(" · ")}
                       </p>
-                      <p className="text-[11px] font-mono text-muted-copy">
+                      <p className="text-[11px] font-mono text-muted-copy break-all">
                         Backend route: {item.oauthStartPath}
                       </p>
                     </div>
@@ -166,8 +166,8 @@ export default function SettingsPage() {
             </Card>
           </div>
 
-          <div className="lg:col-span-5">
-            <Card className="p-6">
+          <div className="lg:col-span-5 min-w-0">
+            <Card className="p-4 sm:p-6 min-w-0">
               <h2 className="text-lg font-semibold text-forest">
                 Brand Profile
               </h2>

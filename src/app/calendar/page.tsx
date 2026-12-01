@@ -185,7 +185,7 @@ export default function PublishingCalendarPage() {
           </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 space-y-3">
+            <div className="lg:col-span-7 space-y-3 min-w-0">
               {filteredPosts.length === 0 ? (
                 <StatePanel
                   mode="empty"
@@ -242,9 +242,9 @@ export default function PublishingCalendarPage() {
               )}
             </div>
 
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-5 min-w-0">
               {selectedPost && (
-                <Card className="p-6 space-y-5">
+                <Card className="p-4 sm:p-6 space-y-5 min-w-0">
                   <div className="flex items-start justify-between gap-2 pb-4 border-b border-border-subtle">
                     <div>
                       <div className="flex items-center gap-2">

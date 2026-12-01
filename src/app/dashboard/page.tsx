@@ -46,8 +46,8 @@ export default function DashboardPage() {
         stateMode={stateMode}
         onStateModeChange={setStateMode}
         actions={
-          <Link href="/content">
-            <Button>
+          <Link href="/content" className="w-full sm:w-auto">
+            <Button className="w-full sm:w-auto">
               <PenSquare className="w-4 h-4" />
               New Content Draft
             </Button>
@@ -156,7 +156,7 @@ export default function DashboardPage() {
           </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card className="p-5 space-y-4">
+            <Card className="p-4 sm:p-5 space-y-4 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold text-forest">
                   Needs Your Attention
@@ -255,8 +255,8 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            <Card className="p-5 space-y-4">
-              <div className="flex items-center justify-between">
+            <Card className="p-4 sm:p-5 space-y-4 min-w-0">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold text-forest">
                   Recent Activity
                 </h2>

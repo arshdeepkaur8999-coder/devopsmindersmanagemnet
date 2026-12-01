@@ -197,44 +197,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-surface border-b border-border-subtle px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 sticky top-0 z-20">
-          <div className="flex items-center gap-3">
+        <header className="h-16 bg-surface border-b border-border-subtle px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="md:hidden p-2 rounded-lg border border-border-subtle text-forest hover:bg-soft-green cursor-pointer"
+              className="md:hidden p-2 rounded-lg border border-border-subtle text-forest hover:bg-soft-green cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="inline-flex items-center gap-1.5 text-xs text-slate-copy bg-offwhite border border-border-subtle rounded-full px-3 py-1.5">
-              <Clock className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
-              <span>Workspace TZ: {brand.timezone}</span>
+            <div className="inline-flex items-center gap-1.5 text-xs text-slate-copy bg-offwhite border border-border-subtle rounded-full px-2.5 sm:px-3 py-1.5 min-w-0 max-w-full">
+              <Clock className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                <span className="hidden sm:inline">Workspace TZ: </span>
+                <span className="sm:hidden">TZ: </span>
+                {brand.timezone}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-forest bg-soft-green border border-light-green rounded-full px-3 py-1">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <span className="hidden lg:inline-flex items-center gap-1.5 text-xs font-medium text-forest bg-soft-green border border-light-green rounded-full px-3 py-1 whitespace-nowrap">
               Light Theme · MVP v1.0
             </span>
             <div className="flex items-center gap-2">
               <div
                 aria-hidden="true"
-                className="w-8 h-8 rounded-full bg-forest text-lemon text-xs font-semibold flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-forest text-lemon text-xs font-semibold flex items-center justify-center shrink-0"
               >
                 DM
               </div>
               <div className="hidden sm:block leading-tight">
-                <div className="text-xs font-semibold text-forest">
+                <div className="text-xs font-semibold text-forest whitespace-nowrap">
                   DevOpsMinders Team
                 </div>
-                <div className="text-[11px] text-muted-copy">Workspace Admin</div>
+                <div className="text-[11px] text-muted-copy whitespace-nowrap">
+                  Workspace Admin
+                </div>
               </div>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 min-w-0 overflow-x-clip">
           {children}
         </main>
       </div>

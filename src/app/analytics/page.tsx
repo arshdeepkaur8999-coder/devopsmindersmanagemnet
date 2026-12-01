@@ -149,7 +149,7 @@ export default function AnalyticsPage() {
             />
           </section>
 
-          <Card className="overflow-hidden">
+          <Card className="overflow-hidden min-w-0 max-w-full">
             <div className="p-5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-lg font-semibold text-forest">

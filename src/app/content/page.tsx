@@ -114,7 +114,7 @@ export default function ContentStudioPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 space-y-6">
+          <div className="lg:col-span-5 space-y-6 min-w-0">
             <Card className="p-5">
               <h2 className="text-lg font-semibold text-forest">
                 Create Content Brief
@@ -286,9 +286,9 @@ export default function ContentStudioPage() {
             </Card>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-7 min-w-0">
             {activeDraft && (
-              <Card className="p-6 space-y-5">
+              <Card className="p-4 sm:p-6 space-y-5 min-w-0">
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-border-subtle">
                   <div>
                     <div className="flex items-center gap-2">

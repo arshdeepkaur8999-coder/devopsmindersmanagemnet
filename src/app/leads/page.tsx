@@ -80,7 +80,7 @@ export default function LeadsCrmPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-7 min-w-0">
             <Card className="overflow-hidden">
               <div className="p-4 border-b border-border-subtle flex items-center justify-between">
                 <h2 className="text-base font-semibold text-forest">
@@ -155,9 +155,9 @@ export default function LeadsCrmPage() {
             </Card>
           </div>
 
-          <div className="lg:col-span-5 space-y-5">
+          <div className="lg:col-span-5 space-y-5 min-w-0">
             {selectedLead && (
-              <Card className="p-6 space-y-5">
+              <Card className="p-4 sm:p-6 space-y-5 min-w-0">
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-border-subtle">
                   <div>
                     <h2 className="text-xl font-semibold text-forest">
