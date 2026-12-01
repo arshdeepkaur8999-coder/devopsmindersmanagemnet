@@ -21,6 +21,7 @@ export default function AnalyticsPage() {
   const [drawer, setDrawer] = useState<
     null | "report" | "posts" | "funnel" | "actions"
   >(null);
+  const [isExporting, setIsExporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const mult = RANGE_MULT[dateRange];
@@ -40,31 +41,36 @@ export default function AnalyticsPage() {
   const hubspot = analyticsProviders.find((p) => p.id === "prov-hubspot");
 
   const handleExport = () => {
-    const rows = [
-      ["Provider", "Status", "Impressions", "Enquiries", "Conversion"],
-      ...analyticsProviders.map((p) => [
-        p.provider,
-        p.connected ? "Connected" : "Not connected",
-        p.connected && p.impressions !== undefined
-          ? String(Math.round(p.impressions * mult))
-          : "Not available",
-        p.connected && p.enquiries !== undefined
-          ? String(Math.round(p.enquiries * mult))
-          : "Not available",
-        p.connected && p.conversionRate ? p.conversionRate : "Not available",
-      ]),
-    ];
-    const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `growthos-analytics-${dateRange}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setDrawer(null);
-    setToast(`Downloaded growthos-analytics-${dateRange}.csv.`);
+    if (isExporting) return;
+    setIsExporting(true);
+    window.setTimeout(() => {
+      const rows = [
+        ["Provider", "Status", "Impressions", "Enquiries", "Conversion"],
+        ...analyticsProviders.map((p) => [
+          p.provider,
+          p.connected ? "Connected" : "Not connected",
+          p.connected && p.impressions !== undefined
+            ? String(Math.round(p.impressions * mult))
+            : "Not available",
+          p.connected && p.enquiries !== undefined
+            ? String(Math.round(p.enquiries * mult))
+            : "Not available",
+          p.connected && p.conversionRate ? p.conversionRate : "Not available",
+        ]),
+      ];
+      const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], {
+        type: "text/csv;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `growthos-analytics-${dateRange}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setIsExporting(false);
+      setDrawer(null);
+      setToast(`Downloaded growthos-analytics-${dateRange}.csv.`);
+    }, 400);
   };
 
   return (
@@ -174,7 +180,13 @@ export default function AnalyticsPage() {
               <option value="90d">Last 90 days</option>
             </select>
 
-            <Button size="sm" variant="secondary" onClick={handleExport}>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={isExporting}
+              loadingText="Exporting..."
+              onClick={handleExport}
+            >
               <Download className="w-3.5 h-3.5" />
               Export CSV
             </Button>

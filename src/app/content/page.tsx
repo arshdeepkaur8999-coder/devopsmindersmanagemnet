@@ -66,6 +66,9 @@ export default function ContentStudioPage() {
   const [generationStep, setGenerationStep] = useState(0);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamedText, setStreamedText] = useState("");
+  const [busyAction, setBusyAction] = useState<
+    null | "save" | "submit" | "approve" | "publish"
+  >(null);
   const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const timersRef = useRef<number[]>([]);
@@ -146,32 +149,52 @@ export default function ContentStudioPage() {
   };
 
   const handleSave = () => {
-    if (!activeDraft) return;
-    saveDraft(activeDraft.id);
-    setToast(`Saved edits to "${activeDraft.title}".`);
-    setDrawer(null);
+    if (!activeDraft || busyAction) return;
+    setBusyAction("save");
+    const t = window.setTimeout(() => {
+      saveDraft(activeDraft.id);
+      setBusyAction(null);
+      setToast(`Saved edits to "${activeDraft.title}".`);
+      setDrawer(null);
+    }, 350);
+    timersRef.current.push(t);
   };
 
   const handleSubmitForApproval = () => {
-    if (!activeDraft) return;
-    updateDraft(activeDraft.id, { status: "In Review" });
-    setToast("Submitted for approval. Publishing remains locked until approved.");
-    setDrawer(null);
+    if (!activeDraft || busyAction) return;
+    setBusyAction("submit");
+    const t = window.setTimeout(() => {
+      updateDraft(activeDraft.id, { status: "In Review" });
+      setBusyAction(null);
+      setToast("Submitted for approval. Publishing remains locked until approved.");
+      setDrawer(null);
+    }, 350);
+    timersRef.current.push(t);
   };
 
   const handleApprove = () => {
-    if (!activeDraft) return;
-    updateDraft(activeDraft.id, { status: "Approved" });
-    setToast("Draft approved. Publish is now unlocked.");
-    setDrawer(null);
+    if (!activeDraft || busyAction) return;
+    setBusyAction("approve");
+    const t = window.setTimeout(() => {
+      updateDraft(activeDraft.id, { status: "Approved" });
+      setBusyAction(null);
+      setToast("Draft approved. Publish is now unlocked.");
+      setDrawer(null);
+    }, 350);
+    timersRef.current.push(t);
   };
 
   const handleConfirmPublish = () => {
-    if (!activeDraft) return;
-    publishDraft(activeDraft.id);
-    setConfirmPublishOpen(false);
-    setDrawer(null);
-    setToast(`Published "${activeDraft.title}" to ${activeDraft.platform}.`);
+    if (!activeDraft || busyAction) return;
+    setBusyAction("publish");
+    const t = window.setTimeout(() => {
+      publishDraft(activeDraft.id);
+      setBusyAction(null);
+      setConfirmPublishOpen(false);
+      setDrawer(null);
+      setToast(`Published "${activeDraft.title}" to ${activeDraft.platform}.`);
+    }, 450);
+    timersRef.current.push(t);
   };
 
   const progressPct = Math.round(
@@ -518,7 +541,14 @@ export default function ContentStudioPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border-subtle">
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="secondary" onClick={handleSave}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={isStreaming}
+                    loading={busyAction === "save"}
+                    loadingText="Saving..."
+                    onClick={handleSave}
+                  >
                     <Save className="w-3.5 h-3.5" />
                     Save
                   </Button>
@@ -526,6 +556,9 @@ export default function ContentStudioPage() {
                     <Button
                       size="sm"
                       variant="secondary"
+                      disabled={isStreaming}
+                      loading={busyAction === "submit"}
+                      loadingText="Submitting..."
                       onClick={handleSubmitForApproval}
                     >
                       Submit for approval
@@ -535,6 +568,8 @@ export default function ContentStudioPage() {
                     <Button
                       size="sm"
                       variant="secondary"
+                      loading={busyAction === "approve"}
+                      loadingText="Approving..."
                       onClick={handleApprove}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -644,6 +679,7 @@ export default function ContentStudioPage() {
 
       <ConfirmModal
         open={confirmPublishOpen}
+        loading={busyAction === "publish"}
         title="Confirm publication"
         description={`Publish "${activeDraft?.title}" to ${activeDraft?.platform}?`}
         confirmLabel="Publish now"

@@ -55,6 +55,8 @@ export default function PublishingCalendarPage() {
   const [confirmAction, setConfirmAction] = useState<
     null | { type: "reschedule" } | { type: "retry" }
   >(null);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [approvingDraftId, setApprovingDraftId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const openPostDrawer = (post: CalendarPost) => {
@@ -75,18 +77,22 @@ export default function PublishingCalendarPage() {
   });
 
   const handleConfirm = () => {
-    if (!liveSelected || !confirmAction) return;
-    if (confirmAction.type === "reschedule") {
-      reschedulePost(liveSelected.id, newDate, newTime);
-      setToast(
-        `Rescheduled "${liveSelected.title}" to ${newDate} at ${newTime} (${brand.timezone}).`
-      );
-    } else {
-      retryFailedPost(liveSelected.id);
-      setToast(`Safe retry queued for "${liveSelected.title}".`);
-    }
-    setConfirmAction(null);
-    setDrawer(null);
+    if (!liveSelected || !confirmAction || isConfirming) return;
+    setIsConfirming(true);
+    window.setTimeout(() => {
+      if (confirmAction.type === "reschedule") {
+        reschedulePost(liveSelected.id, newDate, newTime);
+        setToast(
+          `Rescheduled "${liveSelected.title}" to ${newDate} at ${newTime} (${brand.timezone}).`
+        );
+      } else {
+        retryFailedPost(liveSelected.id);
+        setToast(`Safe retry queued for "${liveSelected.title}".`);
+      }
+      setIsConfirming(false);
+      setConfirmAction(null);
+      setDrawer(null);
+    }, 400);
   };
 
   const thisWeekCount = calendarPosts.filter(
@@ -212,10 +218,16 @@ export default function PublishingCalendarPage() {
                 </p>
                 <Button
                   size="sm"
+                  loading={approvingDraftId === draft.id}
+                  loadingText="Approving..."
                   onClick={() => {
-                    updateDraft(draft.id, { status: "Approved" });
-                    setToast(`Approved "${draft.title}" for scheduling.`);
-                    setDrawer(null);
+                    setApprovingDraftId(draft.id);
+                    window.setTimeout(() => {
+                      updateDraft(draft.id, { status: "Approved" });
+                      setApprovingDraftId(null);
+                      setToast(`Approved "${draft.title}" for scheduling.`);
+                      setDrawer(null);
+                    }, 350);
                   }}
                 >
                   Approve draft
@@ -413,6 +425,7 @@ export default function PublishingCalendarPage() {
 
       <ConfirmModal
         open={confirmAction !== null}
+        loading={isConfirming}
         title={
           confirmAction?.type === "retry"
             ? "Confirm safe retry"
