@@ -22,8 +22,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
-      <body className="min-h-full bg-offwhite text-forest font-sans">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} h-full antialiased`}
+    >
+      <body
+        suppressHydrationWarning
+        className="min-h-full bg-offwhite text-forest font-sans"
+      >
         <WorkspaceProvider>
           <AppShell>{children}</AppShell>
         </WorkspaceProvider>
