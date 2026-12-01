@@ -31,6 +31,9 @@ export default function AnalyticsPage() {
   const mult = RANGE_MULTIPLIER[dateRange];
 
   const connectedProviders = analyticsProviders.filter((p) => p.connected);
+  const hubspotProvider = analyticsProviders.find(
+    (p) => p.id === "prov-hubspot"
+  );
   const totalImpressions = connectedProviders.reduce(
     (sum, p) => sum + Math.round((p.impressions ?? 0) * mult),
     0
@@ -39,6 +42,9 @@ export default function AnalyticsPage() {
     (sum, p) => sum + Math.round((p.enquiries ?? 0) * mult),
     0
   );
+  const hubspotPipeline = hubspotProvider?.connected
+    ? `$${Math.round(70500 * mult).toLocaleString()}`
+    : "Not connected";
 
   const handleExport = () => {
     if (isExporting) return;
@@ -153,10 +159,14 @@ export default function AnalyticsPage() {
             />
             <KpiCard
               label="CRM Pipeline Sync"
-              value="Not connected"
-              caption="Connect HubSpot CRM to populate revenue attribution"
+              value={hubspotPipeline}
+              caption={
+                hubspotProvider?.connected
+                  ? `Synced from HubSpot CRM (${dateRange.toUpperCase()})`
+                  : "Connect HubSpot CRM in Settings to populate revenue attribution"
+              }
               href="/settings"
-              tone="neutral"
+              tone={hubspotProvider?.connected ? "success" : "neutral"}
             />
           </section>
 

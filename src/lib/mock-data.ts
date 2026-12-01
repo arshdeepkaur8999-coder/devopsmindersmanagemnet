@@ -273,6 +273,14 @@ export const INITIAL_INTEGRATIONS: IntegrationItem[] = [
     oauthStartPath: "/api/integrations/ga4/oauth/start",
   },
   {
+    id: "int-hubspot",
+    name: "HubSpot CRM",
+    category: "CRM",
+    status: "Not Connected",
+    permissions: ["Read deal pipeline stages", "Sync attributed revenue"],
+    oauthStartPath: "/api/integrations/hubspot/oauth/start",
+  },
+  {
     id: "int-openai",
     name: "AI Content Engine (Backend Managed)",
     category: "AI Provider",

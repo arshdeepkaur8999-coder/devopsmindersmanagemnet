@@ -97,9 +97,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Sparkles className="w-5 h-5 text-lemon" aria-hidden="true" />
             </div>
             {!collapsed && (
-              <div className="leading-tight">
-                <div className="text-sm font-semibold text-forest tracking-tight">
-                  DevOpsMinders
+              <div className="leading-tight min-w-0">
+                <div className="text-sm font-semibold text-forest tracking-tight truncate">
+                  {brand.companyName}
                 </div>
                 <div className="text-[11px] font-medium text-slate-copy">
                   GrowthOS AI · MVP
@@ -174,9 +174,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="w-9 h-9 rounded-[10px] bg-forest flex items-center justify-center">
                   <Sparkles className="w-5 h-5 text-lemon" aria-hidden="true" />
                 </div>
-                <div className="leading-tight">
-                  <div className="text-sm font-semibold text-forest">
-                    DevOpsMinders
+                <div className="leading-tight min-w-0">
+                  <div className="text-sm font-semibold text-forest truncate">
+                    {brand.companyName}
                   </div>
                   <div className="text-[11px] text-slate-copy">GrowthOS AI</div>
                 </div>

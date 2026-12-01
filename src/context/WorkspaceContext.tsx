@@ -153,6 +153,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             }
           : { id: prov.id, provider: prov.provider, connected: false };
       }
+      if (prov.id === "prov-hubspot") {
+        const hub = integrations.find((i) => i.id === "int-hubspot");
+        const connected = hub?.status === "Connected";
+        return connected
+          ? {
+              id: prov.id,
+              provider: prov.provider,
+              connected: true,
+              impressions: 4120,
+              enquiries: 11,
+              conversionRate: "4.6%",
+              pipelineValue: "$70,500",
+              lastSynced: "Just now",
+            }
+          : { id: prov.id, provider: prov.provider, connected: false };
+      }
       return prov;
     });
 
