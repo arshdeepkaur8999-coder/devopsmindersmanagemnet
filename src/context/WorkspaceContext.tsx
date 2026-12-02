@@ -31,19 +31,19 @@ export interface ActivityItem {
 const INITIAL_ACTIVITY: ActivityItem[] = [
   {
     id: "act-1",
-    text: 'Approved LinkedIn post "5 CI/CD Bottlenecks Quietly Slowing Your Releases"',
-    meta: "Arshdeep Kaur · Nov 30, 2026 · 05:20 PM IST",
+    text: 'Approved LinkedIn post "Cutting Knowledge Lookup Time with AI-Powered Search"',
+    meta: "Arshdeep Kaur · Dec 1, 2026 · 05:20 PM IST",
     type: "content",
   },
   {
     id: "act-2",
-    text: "Saved Market Research Brief #301 with 3 verified external sources",
-    meta: "Haman Thapa · Dec 1, 2026 · 08:50 AM IST",
+    text: "Saved Market Research Brief #301 on AI Automation & Agent Adoption",
+    meta: "Haman Thapa · Dec 2, 2026 · 08:50 AM IST",
     type: "research",
   },
   {
     id: "act-3",
-    text: "Moved Sonia Patel (MetricPulse AI) to Proposal stage",
+    text: "Moved Sonia Patel (DocuFlow Labs) to Proposal stage",
     meta: "Arshdeep Kaur · Nov 30, 2026 · 02:10 PM IST",
     type: "lead",
   },
@@ -285,7 +285,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       format: "Post",
       tone: "Educational",
       cta: brand.defaultCta,
-      body: `Verified market finding (${sourceName}):\n"${fact}"\n\nWhat this means for engineering teams:\n- Build measurable reliability and cost guardrails early.\n- Avoid reactive tooling sprawl.\n\n${brand.defaultCta}`,
+      body: `Verified market finding (${sourceName}):\n"${fact}"\n\nWhat this means for growing businesses:\n- Focus on measurable operational outcomes from proof of concept to production.\n- Automate repetitive workflows with reliable, human-reviewed AI agents.\n\n${brand.defaultCta}`,
       status: "Draft",
       updatedAt: "Just now",
       author: "Workspace Admin",
@@ -313,7 +313,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       stage: "New",
       nextFollowUp: "2026-12-04",
       overdue: false,
-      outreachDraft: `Hi — based on recent findings from ${sourceName}, teams in ${market} are prioritizing predictable cloud reliability. Would a 20-minute architecture audit be useful?`,
+      outreachDraft: `Hi — based on recent findings from ${sourceName}, businesses in ${market} are automating repetitive workflows with practical AI agents. Would you like to ${brand.defaultCta}?`,
       outreachApproved: false,
       notes: [
         {

@@ -101,7 +101,7 @@ export default function ContentStudioPage() {
     const cleanTopic = topic.trim() || "Untitled GrowthOS Draft";
     const cleanAudience = audience.trim() || brand.primaryAudience;
     const cleanCta = cta.trim() || brand.defaultCta;
-    const fullBody = `Topic: ${cleanTopic}\nAudience: ${cleanAudience}\n\n1. Start with measurable reliability baselines before adding tooling.\n2. Pair engineering speed with automated guardrails.\n3. Review cloud spend and release frequency every sprint.\n\nNext step: ${cleanCta}`;
+    const fullBody = `Topic: ${cleanTopic}\nAudience: ${cleanAudience}\n\n1. Start with the core business bottleneck before choosing AI tooling.\n2. Move from proof of concept to production with measurable outcomes.\n3. Keep human review in the loop for accuracy and trust.\n\nNext step: ${cleanCta}`;
 
     const t1 = window.setTimeout(() => setGenerationStep(1), 500);
     const t2 = window.setTimeout(() => setGenerationStep(2), 1000);
@@ -339,7 +339,7 @@ export default function ContentStudioPage() {
                 id="cs-topic"
                 type="text"
                 required
-                placeholder="e.g. Zero-downtime Kubernetes upgrades"
+                placeholder="e.g. Automating ops with Conversational AI agents"
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy"

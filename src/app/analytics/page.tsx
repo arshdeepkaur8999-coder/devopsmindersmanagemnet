@@ -321,7 +321,7 @@ export default function AnalyticsPage() {
       >
         <ul className="space-y-3 text-sm text-forest">
           <li className="p-4 rounded-[12px] border border-border-subtle">
-            Repeat high-performing Kubernetes &amp; FinOps technical carousels on LinkedIn.
+            Repeat high-performing Conversational AI, EdTech AI, and AI-Powered Search case studies on LinkedIn.
           </li>
           <li className="p-4 rounded-[12px] border border-border-subtle">
             Connect HubSpot CRM in Settings to unlock pipeline attribution metrics.

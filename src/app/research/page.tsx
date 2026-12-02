@@ -98,16 +98,16 @@ export default function MarketResearchPage() {
         evidence: [
           {
             id: `ev-${Date.now()}`,
-            fact: "Regulated SaaS vendors increasingly require automated audit trails inside CI/CD pipelines to close enterprise deals.",
-            sourceName: "Cloud Security Alliance Report",
-            sourceUrl: "https://cloudsecurityalliance.org/research/",
-            retrievedAt: "2026-12-01",
+            fact: "Growing businesses adopting Conversational AI and AI-powered search report faster response times when workflows are scoped around measurable outcomes.",
+            sourceName: "AI Automation Industry Benchmark",
+            sourceUrl: "https://www.mckinsey.com/capabilities/quantumblack/our-insights",
+            retrievedAt: "2026-12-02",
             evidenceLevel: "High",
           },
         ],
         aiRecommendations: [
-          "Publish a compliance-ready CI/CD checklist for engineering leaders.",
-          "Qualify outbound prospects expanding into regulated enterprise markets.",
+          "Publish a concise case study demonstrating proof-of-concept to production AI delivery.",
+          "Offer 'Book an AI Discovery Call' to qualify prospects around Conversational AI, EdTech AI, or AI-Powered Search.",
         ],
       };
       addResearchBrief(brief);
@@ -279,7 +279,7 @@ export default function MarketResearchPage() {
                 id="mr-market"
                 type="text"
                 required
-                placeholder="e.g. Cloud-native Healthcare SaaS"
+                placeholder="e.g. Startups & EdTech Companies"
                 value={market}
                 onChange={(e) => setMarket(e.target.value)}
                 className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest placeholder:text-muted-copy"
@@ -313,7 +313,7 @@ export default function MarketResearchPage() {
                 id="mr-q"
                 rows={3}
                 required
-                placeholder="e.g. What DevOps compliance bottlenecks delay enterprise deals?"
+                placeholder="e.g. Which repetitive workflows benefit most from Conversational AI?"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest placeholder:text-muted-copy"
