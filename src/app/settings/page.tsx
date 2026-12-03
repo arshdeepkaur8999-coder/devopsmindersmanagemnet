@@ -18,6 +18,8 @@ export default function SettingsPage() {
     integrations,
     brand,
     members,
+    contentItems,
+    researchReports,
     activeWorkspace,
     canManageSettings,
     connectIntegration,
@@ -26,7 +28,7 @@ export default function SettingsPage() {
     inviteMember,
   } = useWorkspace();
 
-  const [tab, setTab] = useState<"connections" | "brand" | "members">(
+  const [tab, setTab] = useState<"connections" | "brand" | "members" | "plan">(
     "connections"
   );
   const [brandForm, setBrandForm] = useState<BrandProfile>(brand);
@@ -99,6 +101,7 @@ export default function SettingsPage() {
             { id: "connections", label: "Integrations" },
             { id: "brand", label: "Brand Profile" },
             { id: "members", label: `Team Members (${members.length})` },
+            { id: "plan", label: "Plan & Usage" },
           ] as const
         ).map((t) => (
           <button
@@ -404,6 +407,75 @@ export default function SettingsPage() {
             </Card>
           )}
         </div>
+      )}
+
+      {tab === "plan" && (
+        <Card className="p-6 max-w-2xl space-y-5">
+          <div className="flex items-center justify-between gap-3 pb-4 border-b border-border-subtle">
+            <div>
+              <h2 className="text-lg font-semibold text-forest">
+                {activeWorkspace.name} · {activeWorkspace.plan} Plan
+              </h2>
+              <p className="text-xs text-slate-copy mt-0.5">
+                Multi-tenant workspace quota &amp; monthly usage limits
+              </p>
+            </div>
+            <StatusBadge label="Active" tone="success" />
+          </div>
+
+          <div className="space-y-4 text-sm">
+            <div className="space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-slate-copy">AI Content Drafts</span>
+                <span className="font-semibold text-forest">
+                  {contentItems.filter((c) => c.ai_generated).length} / 50
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-soft-green overflow-hidden">
+                <div
+                  className="h-full bg-forest rounded-full"
+                  style={{
+                    width: `${Math.min(100, contentItems.filter((c) => c.ai_generated).length * 2)}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-slate-copy">Market Research Jobs</span>
+                <span className="font-semibold text-forest">
+                  {researchReports.length} / 20
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-soft-green overflow-hidden">
+                <div
+                  className="h-full bg-forest rounded-full"
+                  style={{
+                    width: `${Math.min(100, researchReports.length * 5)}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-slate-copy">Workspace Team Seats</span>
+                <span className="font-semibold text-forest">
+                  {members.length} / 5
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-soft-green overflow-hidden">
+                <div
+                  className="h-full bg-forest rounded-full"
+                  style={{
+                    width: `${Math.min(100, members.length * 20)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </Card>
       )}
 
       <ConfirmModal

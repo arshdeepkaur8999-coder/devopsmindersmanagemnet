@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronsUpDown, Loader2, LogOut, Menu, Search, X } from "lucide-react";
+import { ChevronsUpDown, Loader2, LogOut, Menu, Plus, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/Primitives";
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 const NAV_ITEMS = [
@@ -33,6 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     brand,
     isRefreshingData,
     switchWorkspace,
+    createWorkspace,
     logout,
   } = useWorkspace();
 
@@ -40,6 +42,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [newWsOpen, setNewWsOpen] = useState(false);
+  const [newWsName, setNewWsName] = useState("");
+  const [newWsTz, setNewWsTz] = useState("Asia/Kolkata");
   const [searchQuery, setSearchQuery] = useState("");
   const [booting, setBooting] = useState(true);
   const [routeTransitioning, setRouteTransitioning] = useState(false);
@@ -59,7 +64,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   // Auth routes render without the workspace sidebar/header
-  if (pathname === "/login" || pathname === "/register") {
+  if (
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password"
+  ) {
     return <>{children}</>;
   }
 
@@ -141,12 +150,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Multi-Tenant Workspace Switcher */}
       <div className="p-4 space-y-2 border-t border-border-subtle">
-        <label
-          htmlFor="workspace-switcher"
-          className="block text-[11px] font-semibold text-slate-copy uppercase tracking-wide"
-        >
-          Active Workspace
-        </label>
+        <div className="flex items-center justify-between">
+          <label
+            htmlFor="workspace-switcher"
+            className="block text-[11px] font-semibold text-slate-copy uppercase tracking-wide"
+          >
+            Active Workspace
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              setNewWsOpen(true);
+            }}
+            className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-forest hover:underline cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+            New
+          </button>
+        </div>
         <div className="relative">
           <select
             id="workspace-switcher"
@@ -454,6 +476,86 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ))
               )}
             </ul>
+          </div>
+        </div>
+      )}
+
+      {/* Create New Tenant Workspace Modal */}
+      {newWsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create workspace"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#244735]/25 p-4"
+        >
+          <div
+            className="fixed inset-0"
+            onClick={() => setNewWsOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full max-w-sm bg-surface border border-border-subtle rounded-[14px] shadow-xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-forest">
+                Create new workspace
+              </h2>
+              <button
+                type="button"
+                onClick={() => setNewWsOpen(false)}
+                className="p-1 text-slate-copy hover:text-forest cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newWsName.trim()) return;
+                await createWorkspace(newWsName.trim(), newWsTz);
+                setNewWsName("");
+                setNewWsOpen(false);
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label htmlFor="nw-name" className="block text-xs font-medium text-forest mb-1">
+                  Workspace / Client name
+                </label>
+                <input
+                  id="nw-name"
+                  type="text"
+                  required
+                  placeholder="e.g. Northstar AI"
+                  value={newWsName}
+                  onChange={(e) => setNewWsName(e.target.value)}
+                  className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+                />
+              </div>
+              <div>
+                <label htmlFor="nw-tz" className="block text-xs font-medium text-forest mb-1">
+                  Timezone
+                </label>
+                <select
+                  id="nw-tz"
+                  value={newWsTz}
+                  onChange={(e) => setNewWsTz(e.target.value)}
+                  className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+                >
+                  <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                  <option value="UTC">UTC</option>
+                  <option value="America/New_York">America/New_York (ET)</option>
+                  <option value="Europe/London">Europe/London (GMT/BST)</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="secondary" size="sm" onClick={() => setNewWsOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm">
+                  Create workspace
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}

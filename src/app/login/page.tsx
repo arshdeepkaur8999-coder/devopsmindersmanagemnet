@@ -106,8 +106,13 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <div className="pt-4 border-t border-border-subtle flex items-center justify-between text-xs text-slate-copy">
-          <span>New organization?</span>
+        <div className="pt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs text-slate-copy">
+          <Link
+            href="/forgot-password"
+            className="text-slate-copy hover:text-forest underline underline-offset-2"
+          >
+            Forgot password?
+          </Link>
           <Link
             href="/register"
             className="font-semibold text-forest underline underline-offset-2"

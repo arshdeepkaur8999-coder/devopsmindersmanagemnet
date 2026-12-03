@@ -47,6 +47,7 @@ export default function ContentStudioPage() {
     brand,
     canEdit,
     canApproveOrPublish,
+    createManualDraft,
     generateContentDraft,
     updateContentItem,
     saveContentItem,
@@ -58,8 +59,12 @@ export default function ContentStudioPage() {
   } = useWorkspace();
 
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(contentItems[0]?.id ?? "");
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualBody, setManualBody] = useState("");
 
   const [topic, setTopic] = useState("");
   const [audience, setAudience] = useState("");
@@ -82,9 +87,15 @@ export default function ContentStudioPage() {
   const [toast, setToast] = useState<string | null>(null);
   const timersRef = useRef<number[]>([]);
 
-  const filteredItems = contentItems.filter(
-    (c) => statusFilter === "all" || c.status === statusFilter
-  );
+  const filteredItems = contentItems.filter((c) => {
+    const okStatus = statusFilter === "all" || c.status === statusFilter;
+    const q = searchQuery.trim().toLowerCase();
+    const okSearch =
+      !q ||
+      c.title.toLowerCase().includes(q) ||
+      c.topic.toLowerCase().includes(q);
+    return okStatus && okSearch;
+  });
   const activeDraft =
     contentItems.find((d) => d.id === selectedId) ?? filteredItems[0] ?? contentItems[0];
 
@@ -246,10 +257,23 @@ export default function ContentStudioPage() {
         </div>
 
         {canEdit && (
-          <Button onClick={() => setGenerateOpen(true)}>
-            <Plus className="w-4 h-4" />
-            Generate AI draft
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              aria-label="Search content"
+              type="search"
+              placeholder="Search drafts..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest w-44 sm:w-56"
+            />
+            <Button variant="secondary" onClick={() => setManualOpen(true)}>
+              Manual draft
+            </Button>
+            <Button onClick={() => setGenerateOpen(true)}>
+              <Plus className="w-4 h-4" />
+              Generate AI draft
+            </Button>
+          </div>
         )}
       </div>
 
@@ -614,6 +638,64 @@ export default function ContentStudioPage() {
             </Button>
           </form>
         )}
+      </SlideDrawer>
+
+      <SlideDrawer
+        open={manualOpen}
+        title="Create manual draft"
+        subtitle="POST /api/v1/content · Saved as draft"
+        onClose={() => setManualOpen(false)}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!manualTitle.trim() || !manualBody.trim()) return;
+            const created = await createManualDraft({
+              title: manualTitle.trim(),
+              platform,
+              format,
+              body: manualBody.trim(),
+            });
+            setSelectedId(created.id);
+            setManualTitle("");
+            setManualBody("");
+            setManualOpen(false);
+            setToast(`Created manual draft "${created.title}".`);
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label htmlFor="md-title" className="block text-sm font-medium text-forest mb-1">
+              Title
+            </label>
+            <input
+              id="md-title"
+              type="text"
+              required
+              placeholder="e.g. Conversational AI Case Study"
+              value={manualTitle}
+              onChange={(e) => setManualTitle(e.target.value)}
+              className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+            />
+          </div>
+          <div>
+            <label htmlFor="md-body" className="block text-sm font-medium text-forest mb-1">
+              Body copy
+            </label>
+            <textarea
+              id="md-body"
+              rows={7}
+              required
+              placeholder="Write your draft content..."
+              value={manualBody}
+              onChange={(e) => setManualBody(e.target.value)}
+              className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+            />
+          </div>
+          <Button type="submit" className="w-full">
+            Save manual draft
+          </Button>
+        </form>
       </SlideDrawer>
 
       <ConfirmModal

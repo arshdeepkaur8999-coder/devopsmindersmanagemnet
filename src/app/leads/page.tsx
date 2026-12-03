@@ -37,6 +37,7 @@ export default function LeadsCrmPage() {
   } = useWorkspace();
 
   const [stageFilter, setStageFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(leads[0]?.id ?? "");
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -54,9 +55,16 @@ export default function LeadsCrmPage() {
 
   const [toast, setToast] = useState<string | null>(null);
 
-  const filteredLeads = leads.filter(
-    (l) => stageFilter === "all" || l.status === stageFilter
-  );
+  const filteredLeads = leads.filter((l) => {
+    const okStage = stageFilter === "all" || l.status === stageFilter;
+    const q = searchQuery.trim().toLowerCase();
+    const okSearch =
+      !q ||
+      l.contact_name.toLowerCase().includes(q) ||
+      l.company.toLowerCase().includes(q) ||
+      (l.industry ?? "").toLowerCase().includes(q);
+    return okStage && okSearch;
+  });
   const selectedLead =
     leads.find((l) => l.id === selectedId) ?? filteredLeads[0] ?? leads[0];
 
@@ -110,19 +118,29 @@ export default function LeadsCrmPage() {
 
       {/* Filter & Add Lead Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <select
-          aria-label="Filter leads by stage"
-          value={stageFilter}
-          onChange={(e) => setStageFilter(e.target.value)}
-          className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
-        >
-          <option value="all">All stages ({leads.length})</option>
-          {STAGES.map((st) => (
-            <option key={st} value={st}>
-              {st}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            aria-label="Search leads"
+            type="search"
+            placeholder="Search name, company, industry..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest w-56 sm:w-64"
+          />
+          <select
+            aria-label="Filter leads by stage"
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value)}
+            className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
+          >
+            <option value="all">All stages ({leads.length})</option>
+            {STAGES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {canEdit && (
           <Button onClick={() => setCreateOpen(true)}>

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Download, Plug } from "lucide-react";
+import { Download, Plug, RefreshCw } from "lucide-react";
 import {
   Button,
   Card,
@@ -15,8 +15,9 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 const RANGE_MULT: Record<string, number> = { "7d": 0.3, "30d": 1, "90d": 2.7 };
 
 export default function AnalyticsPage() {
-  const { analyticsProviders } = useWorkspace();
+  const { analyticsProviders, syncAnalytics } = useWorkspace();
   const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d">("30d");
+  const [isSyncing, setIsSyncing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -83,15 +84,34 @@ export default function AnalyticsPage() {
           <option value="90d">Last 90 days</option>
         </select>
 
-        <Button
-          variant="secondary"
-          loading={isExporting}
-          loadingText="Exporting..."
-          onClick={handleExport}
-        >
-          <Download className="w-4 h-4" />
-          Export CSV
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            loading={isSyncing}
+            loadingText="Syncing..."
+            onClick={() => {
+              if (isSyncing) return;
+              setIsSyncing(true);
+              window.setTimeout(async () => {
+                await syncAnalytics();
+                setIsSyncing(false);
+                setToast("Queued analytics sync for connected providers.");
+              }, 450);
+            }}
+          >
+            <RefreshCw className="w-4 h-4" />
+            Sync now
+          </Button>
+          <Button
+            variant="secondary"
+            loading={isExporting}
+            loadingText="Exporting..."
+            onClick={handleExport}
+          >
+            <Download className="w-4 h-4" />
+            Export CSV
+          </Button>
+        </div>
       </div>
 
       {/* 3 Clean KPI Cards */}

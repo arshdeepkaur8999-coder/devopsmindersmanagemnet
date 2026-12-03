@@ -80,6 +80,7 @@ interface WorkspaceContextValue {
   register: (name: string, email: string, password: string, workspaceName: string) => Promise<void>;
   logout: () => Promise<void>;
   switchWorkspace: (workspaceId: string) => void;
+  createWorkspace: (name: string, timezone: string) => Promise<void>;
   inviteMember: (name: string, email: string, role: WorkspaceRole) => Promise<void>;
 
   // Domain data
@@ -93,6 +94,12 @@ interface WorkspaceContextValue {
   isRefreshingData: boolean;
 
   // Content & Calendar actions (/api/v1/content & /api/v1/calendar)
+  createManualDraft: (input: {
+    title: string;
+    platform: ContentItem["platform"];
+    format: ContentItem["format"];
+    body: string;
+  }) => Promise<ContentItem>;
   generateContentDraft: (input: {
     topic: string;
     audience: string;
@@ -132,7 +139,8 @@ interface WorkspaceContextValue {
   completeLeadFollowUp: (id: string, notes: string) => Promise<void>;
   approveLeadOutreach: (id: string) => Promise<void>;
 
-  // Integrations & Brand (/api/v1/integrations & /api/v1/brand-profile)
+  // Analytics & Integrations (/api/v1/analytics, /api/v1/integrations & /api/v1/brand-profile)
+  syncAnalytics: () => Promise<void>;
   connectIntegration: (id: string) => Promise<void>;
   disconnectIntegration: (id: string) => Promise<void>;
   updateBrandProfile: (brand: BrandProfile) => Promise<void>;
@@ -312,6 +320,27 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     logActivity(`Switched workspace to ${target.name} (${target.role})`, "settings");
   };
 
+  const createWorkspace = async (name: string, timezone: string) => {
+    const newWs: WorkspaceInfo = {
+      id: `ws-${Date.now()}`,
+      name,
+      slug: name.toLowerCase().replace(/\s+/g, "-"),
+      timezone,
+      plan: "Starter",
+      role: "owner",
+    };
+    setWorkspaces((prev) => [...prev, newWs]);
+    setActiveWorkspaceId(newWs.id);
+    setStoredWorkspaceId(newWs.id);
+    setBrand((prev) => ({
+      ...prev,
+      workspace_id: newWs.id,
+      company_name: name,
+      timezone,
+    }));
+    logActivity(`Created new workspace "${name}"`, "settings");
+  };
+
   const inviteMember = async (
     name: string,
     email: string,
@@ -367,6 +396,45 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         last_synced: "Just now",
       };
     });
+
+  const createManualDraft = async (input: {
+    title: string;
+    platform: ContentItem["platform"];
+    format: ContentItem["format"];
+    body: string;
+  }): Promise<ContentItem> => {
+    if (isLiveBackendConfigured()) {
+      const created = await apiRequest<ContentItem>("/content", {
+        method: "POST",
+        idempotencyKey: createIdempotencyKey("man"),
+        body: JSON.stringify(input),
+      });
+      setContentItems((prev) => [created, ...prev]);
+      logActivity(`Created manual draft "${created.title}"`, "content");
+      return created;
+    }
+
+    const created: ContentItem = {
+      id: `cnt-${Date.now()}`,
+      workspace_id: activeWorkspace.id,
+      title: input.title,
+      topic: input.title,
+      audience: brand.audience,
+      platform: input.platform,
+      format: input.format,
+      tone: "practical",
+      call_to_action: brand.default_cta,
+      body: input.body,
+      status: "draft",
+      ai_generated: false,
+      requires_review: true,
+      author_name: user?.name ?? "Workspace User",
+      updated_at: "Just now",
+    };
+    setContentItems((prev) => [created, ...prev]);
+    logActivity(`Created manual draft "${created.title}"`, "content");
+    return created;
+  };
 
   const generateContentDraft = async (input: {
     topic: string;
@@ -763,6 +831,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     logActivity(`Approved outreach draft for ${target.contact_name}`, "lead");
   };
 
+  const syncAnalytics = async () => {
+    if (isLiveBackendConfigured()) {
+      await apiRequest("/analytics/sync", { method: "POST" });
+    }
+    logActivity("Synced analytics snapshots for connected providers", "settings");
+  };
+
   const connectIntegration = async (id: string) => {
     const target = integrations.find((i) => i.id === id);
     if (!target) return;
@@ -840,6 +915,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         register,
         logout,
         switchWorkspace,
+        createWorkspace,
         inviteMember,
         contentItems,
         researchReports,
@@ -849,6 +925,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         brand,
         activity,
         isRefreshingData,
+        createManualDraft,
         generateContentDraft,
         updateContentItem,
         saveContentItem,
@@ -866,6 +943,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         updateLeadStage,
         completeLeadFollowUp,
         approveLeadOutreach,
+        syncAnalytics,
         connectIntegration,
         disconnectIntegration,
         updateBrandProfile,
