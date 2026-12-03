@@ -2,12 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, Plug } from "lucide-react";
 import {
-  ActionCard,
   Button,
+  Card,
   KpiCard,
-  SlideDrawer,
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
@@ -16,20 +15,13 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 const RANGE_MULT: Record<string, number> = { "7d": 0.3, "30d": 1, "90d": 2.7 };
 
 export default function AnalyticsPage() {
-  const { analyticsProviders, leads } = useWorkspace();
+  const { analyticsProviders } = useWorkspace();
   const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d">("30d");
-  const [drawer, setDrawer] = useState<
-    null | "report" | "posts" | "funnel" | "actions"
-  >(null);
   const [isExporting, setIsExporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const mult = RANGE_MULT[dateRange];
   const connected = analyticsProviders.filter((p) => p.connected);
-  const socialProviders = analyticsProviders.filter(
-    (p) => p.id === "prov-linkedin" || p.id === "prov-x"
-  );
-  const connectedSocial = socialProviders.filter((p) => p.connected);
   const totalImpressions = connected.reduce(
     (s, p) => s + Math.round((p.impressions ?? 0) * mult),
     0
@@ -68,7 +60,6 @@ export default function AnalyticsPage() {
       a.click();
       URL.revokeObjectURL(url);
       setIsExporting(false);
-      setDrawer(null);
       setToast(`Downloaded growthos-analytics-${dateRange}.csv.`);
     }, 400);
   };
@@ -77,247 +68,127 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
 
+      {/* Date Range & Export Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <select
+          aria-label="Date range"
+          value={dateRange}
+          onChange={(e) =>
+            setDateRange(e.target.value as "7d" | "30d" | "90d")
+          }
+          className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
+        >
+          <option value="7d">Last 7 days</option>
+          <option value="30d">Last 30 days</option>
+          <option value="90d">Last 90 days</option>
+        </select>
+
+        <Button
+          variant="secondary"
+          loading={isExporting}
+          loadingText="Exporting..."
+          onClick={handleExport}
+        >
+          <Download className="w-4 h-4" />
+          Export CSV
+        </Button>
+      </div>
+
+      {/* 3 Clean KPI Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <KpiCard
           label="Content reach"
           value={connected.length > 0 ? totalImpressions.toLocaleString() : "—"}
           caption={
             connected.length > 0
-              ? `Connected (${dateRange.toUpperCase()})`
+              ? `From ${connected.length} connected services`
               : "Not connected"
           }
-          onClick={() => setDrawer("report")}
         />
         <KpiCard
           label="Website enquiries"
           value={connected.length > 0 ? String(totalEnquiries) : "—"}
           caption={
             connected.length > 0
-              ? `Connected (${dateRange.toUpperCase()})`
+              ? `Verified (${dateRange.toUpperCase()})`
               : "Not connected"
           }
-          onClick={() => setDrawer("report")}
         />
         <KpiCard
           label="Lead conversion"
           value={hubspot?.connected ? hubspot.conversion_rate ?? "4.6%" : "—"}
           caption={hubspot?.connected ? "HubSpot CRM synced" : "Not connected"}
-          onClick={() => setDrawer("funnel")}
+          href="/settings"
         />
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <ActionCard
-          title="Brand performance"
-          lines={[
-            `Social channels connected: ${connectedSocial.length} of ${socialProviders.length}`,
-            `Active range: Last ${dateRange.replace("d", "")} days`,
-            "Missing data is never shown as zero",
-          ]}
-          actionLabel="Report"
-          onAction={() => setDrawer("report")}
-        />
-
-        <ActionCard
-          title="Content performance"
-          lines={[
-            "Top posts by reach and engagement",
-            "Clicks and enquiries if measurable",
-            "Identify topics worth repeating",
-          ]}
-          actionLabel="Posts"
-          onAction={() => setDrawer("posts")}
-        />
-
-        <ActionCard
-          title="Business funnel"
-          lines={[
-            "Visitors → enquiries → qualified leads",
-            "Track source and conversion stage",
-            "Export summary for review",
-          ]}
-          actionLabel="Funnel"
-          onAction={() => setDrawer("funnel")}
-        />
-
-        <ActionCard
-          title="Next recommendations"
-          lines={[
-            "Repeat useful high-performing topics",
-            "Improve calls to action",
-            "Prioritise qualified conversations",
-          ]}
-          actionLabel="Actions"
-          onAction={() => setDrawer("actions")}
-        />
-      </section>
-
-      <SlideDrawer
-        open={drawer === "report"}
-        title="Brand performance report"
-        subtitle="GET /api/v1/analytics/overview · Disconnected providers stay null/unavailable"
-        onClose={() => setDrawer(null)}
-      >
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <select
-              aria-label="Date range"
-              value={dateRange}
-              onChange={(e) =>
-                setDateRange(e.target.value as "7d" | "30d" | "90d")
-              }
-              className="min-h-[38px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
-            >
-              <option value="7d">Last 7 days</option>
-              <option value="30d">Last 30 days</option>
-              <option value="90d">Last 90 days</option>
-            </select>
-
-            <Button
-              size="sm"
-              variant="secondary"
-              loading={isExporting}
-              loadingText="Exporting..."
-              onClick={handleExport}
-            >
-              <Download className="w-3.5 h-3.5" />
-              Export CSV
-            </Button>
+      {/* Channel Breakdown Table */}
+      <Card className="overflow-hidden">
+        <div className="p-5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-forest">
+              Channel performance
+            </h2>
+            <p className="text-xs text-slate-copy mt-0.5">
+              Disconnected integrations show Not connected / Not available — never zero.
+            </p>
           </div>
-
-          <div className="space-y-2.5">
-            {analyticsProviders.map((p) => (
-              <div
-                key={p.id}
-                className="p-4 rounded-[12px] border border-border-subtle space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-forest">
-                    {p.provider}
-                  </span>
-                  <StatusBadge
-                    label={p.connected ? "connected" : "not_connected"}
-                    tone={p.connected ? "success" : "neutral"}
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1">
-                  <div>
-                    <div className="text-muted-copy">Impressions</div>
-                    <div className="font-semibold text-forest">
-                      {p.connected && p.impressions != null
-                        ? Math.round(p.impressions * mult).toLocaleString()
-                        : "Not available"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-muted-copy">Enquiries</div>
-                    <div className="font-semibold text-forest">
-                      {p.connected && p.enquiries != null
-                        ? Math.round(p.enquiries * mult)
-                        : "Not available"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-muted-copy">Conversion</div>
-                    <div className="font-semibold text-forest">
-                      {p.connected && p.conversion_rate
-                        ? p.conversion_rate
-                        : "Not available"}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <Link href="/settings" onClick={() => setDrawer(null)}>
-            <Button variant="secondary" className="w-full">
-              Manage integrations in Settings
+          <Link href="/settings">
+            <Button size="sm" variant="secondary">
+              <Plug className="w-3.5 h-3.5" />
+              Manage integrations
             </Button>
           </Link>
         </div>
-      </SlideDrawer>
 
-      <SlideDrawer
-        open={drawer === "posts"}
-        title="Connected channel share"
-        subtitle={`Range: ${dateRange.toUpperCase()}`}
-        onClose={() => setDrawer(null)}
-      >
-        <div className="space-y-4">
-          {connected.length === 0 ? (
-            <p className="text-sm text-slate-copy">
-              Not available — connect a channel in Settings first.
-            </p>
-          ) : (
-            connected.map((prov) => {
-              const count = Math.round((prov.impressions ?? 0) * mult);
-              const pct =
-                totalImpressions > 0
-                  ? Math.round((count / totalImpressions) * 100)
-                  : 0;
-              return (
-                <div key={prov.id} className="space-y-1.5">
-                  <div className="flex justify-between text-sm">
-                    <span className="font-medium text-forest">{prov.provider}</span>
-                    <span className="text-xs text-slate-copy">
-                      {count.toLocaleString()} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-2.5 rounded-full bg-soft-green overflow-hidden">
-                    <div className="h-full bg-forest rounded-full" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })
-          )}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[600px]">
+            <thead>
+              <tr className="border-b border-border-subtle bg-offwhite/70 text-xs font-semibold text-slate-copy">
+                <th className="py-3 px-5">Provider</th>
+                <th className="py-3 px-5">Status</th>
+                <th className="py-3 px-5">Impressions</th>
+                <th className="py-3 px-5">Enquiries</th>
+                <th className="py-3 px-5">Conversion</th>
+                <th className="py-3 px-5">Last synced</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle text-sm">
+              {analyticsProviders.map((p) => (
+                <tr key={p.id} className="hover:bg-offwhite/40">
+                  <td className="py-3.5 px-5 font-semibold text-forest">
+                    {p.provider}
+                  </td>
+                  <td className="py-3.5 px-5">
+                    <StatusBadge
+                      label={p.connected ? "connected" : "not_connected"}
+                      tone={p.connected ? "success" : "neutral"}
+                    />
+                  </td>
+                  <td className="py-3.5 px-5 text-forest">
+                    {p.connected && p.impressions != null
+                      ? Math.round(p.impressions * mult).toLocaleString()
+                      : "Not available"}
+                  </td>
+                  <td className="py-3.5 px-5 text-forest">
+                    {p.connected && p.enquiries != null
+                      ? Math.round(p.enquiries * mult)
+                      : "Not available"}
+                  </td>
+                  <td className="py-3.5 px-5 text-slate-copy">
+                    {p.connected && p.conversion_rate
+                      ? p.conversion_rate
+                      : "Not available"}
+                  </td>
+                  <td className="py-3.5 px-5 text-xs text-muted-copy">
+                    {p.connected ? p.last_synced : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </SlideDrawer>
-
-      <SlideDrawer
-        open={drawer === "funnel"}
-        title="Business funnel"
-        subtitle="GET /api/v1/analytics/leads-funnel"
-        onClose={() => setDrawer(null)}
-      >
-        <div className="space-y-3 text-sm">
-          <div className="p-4 rounded-[12px] bg-offwhite flex justify-between">
-            <span className="text-slate-copy">Connected reach</span>
-            <span className="font-semibold text-forest">
-              {connected.length > 0 ? totalImpressions.toLocaleString() : "Not available"}
-            </span>
-          </div>
-          <div className="p-4 rounded-[12px] bg-offwhite flex justify-between">
-            <span className="text-slate-copy">Verified enquiries</span>
-            <span className="font-semibold text-forest">
-              {connected.length > 0 ? totalEnquiries : "Not available"}
-            </span>
-          </div>
-          <div className="p-4 rounded-[12px] bg-soft-green flex justify-between">
-            <span className="text-forest font-medium">Workspace leads</span>
-            <span className="font-semibold text-forest">{leads.length}</span>
-          </div>
-        </div>
-      </SlideDrawer>
-
-      <SlideDrawer
-        open={drawer === "actions"}
-        title="Next recommendations"
-        subtitle="Suggested actions based on connected metrics."
-        onClose={() => setDrawer(null)}
-      >
-        <ul className="space-y-3 text-sm text-forest">
-          <li className="p-4 rounded-[12px] border border-border-subtle">
-            Repeat high-performing Conversational AI, EdTech AI, and AI-Powered Search case studies on LinkedIn.
-          </li>
-          <li className="p-4 rounded-[12px] border border-border-subtle">
-            Connect HubSpot CRM in Settings to unlock pipeline attribution metrics.
-          </li>
-          <li className="p-4 rounded-[12px] border border-border-subtle">
-            Follow up with overdue leads in Leads &amp; CRM before launching new outbound campaigns.
-          </li>
-        </ul>
-      </SlideDrawer>
+      </Card>
     </div>
   );
 }

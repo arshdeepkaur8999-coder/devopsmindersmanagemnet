@@ -2,26 +2,23 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
+  BookOpen,
   CheckCircle2,
   ExternalLink,
   FilePlus2,
   Loader2,
   Search,
+  Sparkles,
   UserPlus,
 } from "lucide-react";
 import {
-  ActionCard,
   Button,
   Card,
   ConfirmModal,
-  KpiCard,
-  SlideDrawer,
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
 import { useWorkspace } from "@/context/WorkspaceContext";
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
 
 const RESEARCH_STEPS = [
   "Queuing research job (HTTP 202) & querying external sources...",
@@ -38,13 +35,9 @@ export default function MarketResearchPage() {
     convertFindingToLead,
   } = useWorkspace();
 
-  const [drawer, setDrawer] = useState<
-    null | "run" | "evidence" | "ai" | "briefs"
-  >(null);
   const [selectedId, setSelectedId] = useState<string>(
     researchReports[0]?.id ?? ""
   );
-
   const [market, setMarket] = useState("");
   const [segment, setSegment] = useState("");
   const [query, setQuery] = useState("");
@@ -66,15 +59,6 @@ export default function MarketResearchPage() {
 
   const activeReport =
     researchReports.find((b) => b.id === selectedId) ?? researchReports[0];
-
-  const totalSources = researchReports.reduce(
-    (sum, b) => sum + b.sources.length,
-    0
-  );
-  const totalRecs = researchReports.reduce(
-    (sum, b) => sum + b.ai_recommendations.length,
-    0
-  );
 
   const handleRunResearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,7 +84,6 @@ export default function MarketResearchPage() {
       setSegment("");
       setQuery("");
       setIsResearching(false);
-      setDrawer("evidence");
       setToast(`Saved research report for "${created.market}".`);
     }, 1350);
 
@@ -127,7 +110,6 @@ export default function MarketResearchPage() {
       }
       setIsConverting(false);
       setConfirmConvert(null);
-      setDrawer(null);
     }, 400);
     timersRef.current.push(t);
   };
@@ -140,285 +122,231 @@ export default function MarketResearchPage() {
     <div className="space-y-6">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
 
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        <KpiCard
-          label="Saved briefs"
-          value={pad2(researchReports.length)}
-          onClick={() => setDrawer("briefs")}
-        />
-        <KpiCard
-          label="Verified sources"
-          value={pad2(totalSources)}
-          onClick={() => setDrawer("evidence")}
-        />
-        <KpiCard
-          label="AI recommendations"
-          value={pad2(totalRecs)}
-          onClick={() => setDrawer("ai")}
-        />
-      </section>
-
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <ActionCard
-          title="New research brief"
-          lines={[
-            "Enter target market, segment, and focus question",
-            "Collects sourced facts with URLs and retrieval dates",
-            "Saves reusable report to workspace",
-          ]}
-          actionLabel="Run research"
-          onAction={() => setDrawer("run")}
-        />
-
-        <ActionCard
-          title="Verified sourced facts"
-          lines={[
-            activeReport?.sources[0]?.publisher ?? "External industry reports",
-            `Retrieved: ${activeReport?.sources[0]?.retrieved_at ?? "2026-11-28"} · Evidence: ${activeReport?.sources[0]?.evidence_type ?? "high"}`,
-            "Convert findings to Lead or Content Brief with confirmation",
-          ]}
-          actionLabel="View evidence"
-          onAction={() => setDrawer("evidence")}
-        />
-
-        <ActionCard
-          title="AI recommendations"
-          lines={[
-            activeReport?.ai_recommendations[0] ??
-              "Clearly separated from verified facts",
-            "Human review required before acting",
-            "Aligns with DevOpsMinders positioning",
-          ]}
-          actionLabel="Review ideas"
-          onAction={() => setDrawer("ai")}
-        />
-
-        <ActionCard
-          title="Saved briefs"
-          lines={[
-            activeReport?.query ?? "Market Opportunity Report",
-            `Market: ${activeReport?.market ?? "Startups & Growing Businesses"}`,
-            `${researchReports.length} saved research ${researchReports.length === 1 ? "report" : "reports"} available`,
-          ]}
-          actionLabel="Open briefs"
-          onAction={() => setDrawer("briefs")}
-        />
-      </section>
-
-      <SlideDrawer
-        open={drawer === "run"}
-        title="Run market research"
-        subtitle="POST /api/v1/research · Separates sourced facts from AI suggestions"
-        onClose={() => !isResearching && setDrawer(null)}
-      >
-        {!canEdit ? (
-          <div className="p-4 rounded-[12px] bg-[#FEF6E6] text-sm text-[#8A5300]">
-            Your current role is read-only (Viewer).
-          </div>
-        ) : isResearching ? (
-          <Card className="p-5 space-y-5 border-light-green">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-[10px] bg-forest flex items-center justify-center shrink-0">
-                <Search className="w-5 h-5 text-lemon animate-pulse" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-forest">
-                  Collecting verified market evidence
-                </p>
-                <p className="text-xs text-slate-copy">
-                  {RESEARCH_STEPS[researchStep]}
-                </p>
-              </div>
-            </div>
-            <div className="w-full h-2 rounded-full bg-soft-green overflow-hidden">
-              <div
-                className="h-full bg-lemon border-r-2 border-forest transition-all duration-500"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-            <ul className="space-y-2">
-              {RESEARCH_STEPS.map((s, idx) => (
-                <li key={s} className="flex items-center gap-2 text-xs text-forest">
-                  {idx < researchStep ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#1B5E3A] shrink-0" />
-                  ) : idx === researchStep ? (
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                  ) : (
-                    <span className="w-4 h-4 rounded-full border border-border-subtle shrink-0" />
-                  )}
-                  <span>{s}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        ) : (
-          <form onSubmit={handleRunResearch} className="space-y-4">
-            <div>
-              <label htmlFor="mr-market" className="block text-sm font-medium text-forest mb-1">
-                Target market
-              </label>
-              <input
-                id="mr-market"
-                type="text"
-                required
-                placeholder="e.g. Startups & EdTech Companies"
-                value={market}
-                onChange={(e) => setMarket(e.target.value)}
-                className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest placeholder:text-muted-copy"
-              />
-            </div>
-            <div>
-              <label htmlFor="mr-segment" className="block text-sm font-medium text-forest mb-1">
-                Segment &amp; geography
-              </label>
-              <input
-                id="mr-segment"
-                type="text"
-                required
-                placeholder="e.g. Conversational AI & EdTech · Global"
-                value={segment}
-                onChange={(e) => setSegment(e.target.value)}
-                className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest placeholder:text-muted-copy"
-              />
-            </div>
-            <div>
-              <label htmlFor="mr-q" className="block text-sm font-medium text-forest mb-1">
-                Focus question
-              </label>
-              <textarea
-                id="mr-q"
-                rows={3}
-                required
-                placeholder="e.g. Which repetitive workflows benefit most from Conversational AI?"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest placeholder:text-muted-copy"
-              />
-            </div>
-            <Button type="submit" className="w-full">
-              <Search className="w-4 h-4" />
-              Run &amp; save brief
-            </Button>
-          </form>
-        )}
-      </SlideDrawer>
-
-      <SlideDrawer
-        open={drawer === "evidence"}
-        title="Verified sourced facts"
-        subtitle={activeReport?.market}
-        onClose={() => setDrawer(null)}
-      >
-        <div className="space-y-3">
-          {activeReport?.sources.map((ev) => (
-            <div
-              key={ev.id}
-              className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/60 space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <StatusBadge
-                  label={`evidence: ${ev.evidence_type}`}
-                  tone={ev.evidence_type === "high" ? "success" : "warning"}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: New Research Form + Saved Reports */}
+        <div className="lg:col-span-4 space-y-5 min-w-0">
+          {canEdit && (
+            <Card className="p-5 space-y-4">
+              <h2 className="text-base font-semibold text-forest">
+                Run market research
+              </h2>
+              <form onSubmit={handleRunResearch} className="space-y-3">
+                <input
+                  aria-label="Target market"
+                  type="text"
+                  required
+                  disabled={isResearching}
+                  placeholder="Market (e.g. EdTech & Startups)"
+                  value={market}
+                  onChange={(e) => setMarket(e.target.value)}
+                  className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
                 />
-                <span className="text-xs text-muted-copy">
-                  Retrieved {ev.retrieved_at}
-                </span>
-              </div>
-              <p className="text-sm text-forest leading-relaxed">{ev.excerpt}</p>
-              <a
-                href={ev.source_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2"
+                <input
+                  aria-label="Segment"
+                  type="text"
+                  required
+                  disabled={isResearching}
+                  placeholder="Segment (e.g. Conversational AI)"
+                  value={segment}
+                  onChange={(e) => setSegment(e.target.value)}
+                  className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+                />
+                <textarea
+                  aria-label="Research question"
+                  rows={3}
+                  required
+                  disabled={isResearching}
+                  placeholder="Research question..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+                />
+                <Button
+                  type="submit"
+                  className="w-full"
+                  loading={isResearching}
+                  loadingText="Running..."
+                >
+                  <Search className="w-4 h-4" />
+                  Run &amp; save report
+                </Button>
+              </form>
+            </Card>
+          )}
+
+          <Card className="p-4 space-y-2.5">
+            <h2 className="text-sm font-semibold text-forest px-1">
+              Saved reports ({researchReports.length})
+            </h2>
+            {researchReports.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => setSelectedId(b.id)}
+                className={`w-full text-left p-3.5 rounded-[10px] border cursor-pointer transition-colors ${
+                  b.id === activeReport?.id
+                    ? "bg-soft-green border-light-green"
+                    : "border-border-subtle hover:bg-offwhite"
+                }`}
               >
-                {ev.publisher} — {ev.title}
-                <ExternalLink className="w-3 h-3" />
-              </a>
-              {canEdit && (
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setConfirmConvert({
-                        target: "content",
-                        text: ev.excerpt,
-                        publisher: ev.publisher,
-                      })
-                    }
-                  >
-                    <FilePlus2 className="w-3.5 h-3.5" />
-                    To Content Brief
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setConfirmConvert({
-                        target: "lead",
-                        text: ev.excerpt,
-                        publisher: ev.publisher,
-                      })
-                    }
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    To Lead
-                  </Button>
+                <p className="text-sm font-semibold text-forest line-clamp-1">
+                  {b.query}
+                </p>
+                <p className="text-xs text-muted-copy mt-0.5">
+                  {b.market} · {b.created_at}
+                </p>
+              </button>
+            ))}
+          </Card>
+        </div>
+
+        {/* Right: Sourced Facts vs AI Recommendations */}
+        <div className="lg:col-span-8 space-y-5 min-w-0">
+          {isResearching ? (
+            <Card className="p-6 space-y-5 border-light-green">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-[10px] bg-forest flex items-center justify-center shrink-0">
+                  <Search className="w-5 h-5 text-lemon animate-pulse" />
                 </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </SlideDrawer>
+                <div>
+                  <p className="text-sm font-semibold text-forest">
+                    Collecting verified market evidence
+                  </p>
+                  <p className="text-xs text-slate-copy">
+                    {RESEARCH_STEPS[researchStep]}
+                  </p>
+                </div>
+              </div>
+              <div className="w-full h-2 rounded-full bg-soft-green overflow-hidden">
+                <div
+                  className="h-full bg-lemon border-r-2 border-forest transition-all duration-500"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <ul className="space-y-2">
+                {RESEARCH_STEPS.map((s, idx) => (
+                  <li key={s} className="flex items-center gap-2 text-xs text-forest">
+                    {idx < researchStep ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#1B5E3A] shrink-0" />
+                    ) : idx === researchStep ? (
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    ) : (
+                      <span className="w-4 h-4 rounded-full border border-border-subtle shrink-0" />
+                    )}
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : (
+            activeReport && (
+              <>
+                <Card className="p-5 sm:p-6 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-lg font-semibold text-forest">
+                      {activeReport.market}
+                    </h2>
+                    <StatusBadge
+                      label={`${activeReport.sources.length} sources`}
+                      tone="success"
+                    />
+                  </div>
+                  <p className="text-sm text-slate-copy">{activeReport.summary}</p>
+                </Card>
 
-      <SlideDrawer
-        open={drawer === "ai"}
-        title="AI recommendations"
-        subtitle="Clearly separated from verified facts — review before acting."
-        onClose={() => setDrawer(null)}
-      >
-        <div className="space-y-3">
-          <StatusBadge label="AI Suggestion · Review Required" tone="warning" />
-          {activeReport?.ai_recommendations.map((rec, idx) => (
-            <div
-              key={idx}
-              className="p-4 rounded-[12px] bg-soft-green/60 border border-light-green text-sm text-forest"
-            >
-              {rec}
-            </div>
-          ))}
-        </div>
-      </SlideDrawer>
+                <Card className="p-5 sm:p-6 space-y-3">
+                  <h3 className="text-base font-semibold text-forest flex items-center gap-2">
+                    <BookOpen className="w-4 h-4" />
+                    Verified sourced facts
+                  </h3>
+                  {activeReport.sources.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/50 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <StatusBadge
+                          label={`evidence: ${ev.evidence_type}`}
+                          tone={ev.evidence_type === "high" ? "success" : "warning"}
+                        />
+                        <span className="text-xs text-muted-copy">
+                          Retrieved {ev.retrieved_at}
+                        </span>
+                      </div>
+                      <p className="text-sm text-forest leading-relaxed">
+                        {ev.excerpt}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <a
+                          href={ev.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2"
+                        >
+                          {ev.publisher} — {ev.title}
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                        {canEdit && (
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setConfirmConvert({
+                                  target: "content",
+                                  text: ev.excerpt,
+                                  publisher: ev.publisher,
+                                })
+                              }
+                            >
+                              <FilePlus2 className="w-3.5 h-3.5" />
+                              To Content Brief
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setConfirmConvert({
+                                  target: "lead",
+                                  text: ev.excerpt,
+                                  publisher: ev.publisher,
+                                })
+                              }
+                            >
+                              <UserPlus className="w-3.5 h-3.5" />
+                              To Lead
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </Card>
 
-      <SlideDrawer
-        open={drawer === "briefs"}
-        title="Saved research reports"
-        subtitle="Select a report to inspect its sources and recommendations."
-        onClose={() => setDrawer(null)}
-      >
-        <div className="space-y-2.5">
-          {researchReports.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              onClick={() => {
-                setSelectedId(b.id);
-                setDrawer("evidence");
-              }}
-              className={`w-full text-left p-4 rounded-[12px] border cursor-pointer transition-colors ${
-                b.id === activeReport?.id
-                  ? "bg-soft-green border-light-green"
-                  : "border-border-subtle hover:bg-offwhite"
-              }`}
-            >
-              <p className="text-sm font-semibold text-forest">{b.query}</p>
-              <p className="text-xs text-muted-copy mt-1">
-                {b.market} · {b.created_at}
-              </p>
-            </button>
-          ))}
+                <Card className="p-5 sm:p-6 space-y-3 bg-soft-green/40 border-light-green">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-base font-semibold text-forest flex items-center gap-2">
+                      <Sparkles className="w-4 h-4" />
+                      AI recommendations (Review required)
+                    </h3>
+                    <StatusBadge label="AI Suggestion" tone="warning" />
+                  </div>
+                  <ul className="space-y-2">
+                    {activeReport.ai_recommendations.map((rec, idx) => (
+                      <li
+                        key={idx}
+                        className="p-3.5 rounded-[10px] bg-surface border border-border-subtle text-sm text-forest"
+                      >
+                        {rec}
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </>
+            )
+          )}
         </div>
-      </SlideDrawer>
+      </div>
 
       <ConfirmModal
         open={confirmConvert !== null}
