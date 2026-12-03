@@ -1,25 +1,40 @@
 "use client";
 
-import React, { createContext, useContext, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
-  INITIAL_ANALYTICS_PROVIDERS,
-  INITIAL_BRAND_PROFILE,
-  INITIAL_CALENDAR_POSTS,
-  INITIAL_DRAFTS,
-  INITIAL_INTEGRATIONS,
-  INITIAL_LEADS,
-  INITIAL_RESEARCH_BRIEFS,
-} from "@/lib/mock-data";
+  apiRequest,
+  clearStoredTokens,
+  createIdempotencyKey,
+  getStoredAccessToken,
+  getStoredWorkspaceId,
+  isLiveBackendConfigured,
+  setStoredTokens,
+  setStoredWorkspaceId,
+} from "@/lib/api-client";
 import type {
   AnalyticsProviderSummary,
+  AuthUser,
   BrandProfile,
-  CalendarPost,
-  ContentDraft,
-  IntegrationItem,
+  ContentItem,
+  IntegrationRecord,
   LeadRecord,
   LeadStage,
-  ResearchBrief,
-} from "@/lib/types";
+  ResearchReport,
+  WorkspaceInfo,
+  WorkspaceMember,
+  WorkspaceRole,
+} from "@/lib/api-types";
+import {
+  DEMO_MEMBERS,
+  DEMO_USER,
+  DEMO_WORKSPACES,
+  INITIAL_ANALYTICS_PROVIDERS,
+  INITIAL_BRAND_PROFILE,
+  INITIAL_CONTENT_ITEMS,
+  INITIAL_INTEGRATIONS,
+  INITIAL_LEADS,
+  INITIAL_RESEARCH_REPORTS,
+} from "@/lib/mock-data";
 
 export interface ActivityItem {
   id: string;
@@ -37,7 +52,7 @@ const INITIAL_ACTIVITY: ActivityItem[] = [
   },
   {
     id: "act-2",
-    text: "Saved Market Research Brief #301 on AI Automation & Agent Adoption",
+    text: "Saved Market Research Report #301 on AI Automation & Agent Adoption",
     meta: "Haman Thapa · Dec 2, 2026 · 08:50 AM IST",
     type: "research",
   },
@@ -50,54 +65,113 @@ const INITIAL_ACTIVITY: ActivityItem[] = [
 ];
 
 interface WorkspaceContextValue {
-  drafts: ContentDraft[];
-  calendarPosts: CalendarPost[];
-  researchBriefs: ResearchBrief[];
+  // Multi-tenant auth & tenancy
+  user: AuthUser | null;
+  workspaces: WorkspaceInfo[];
+  activeWorkspace: WorkspaceInfo;
+  role: WorkspaceRole;
+  members: WorkspaceMember[];
+  backendMode: "live" | "demo";
+  canEdit: boolean;
+  canApproveOrPublish: boolean;
+  canManageSettings: boolean;
+
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string, workspaceName: string) => Promise<void>;
+  logout: () => Promise<void>;
+  switchWorkspace: (workspaceId: string) => void;
+  inviteMember: (name: string, email: string, role: WorkspaceRole) => Promise<void>;
+
+  // Domain data
+  contentItems: ContentItem[];
+  researchReports: ResearchReport[];
   leads: LeadRecord[];
   analyticsProviders: AnalyticsProviderSummary[];
-  integrations: IntegrationItem[];
+  integrations: IntegrationRecord[];
   brand: BrandProfile;
   activity: ActivityItem[];
   isRefreshingData: boolean;
 
-  addDraft: (draft: ContentDraft) => void;
-  updateDraft: (id: string, patch: Partial<ContentDraft>) => void;
-  saveDraft: (id: string) => void;
-  publishDraft: (id: string) => void;
+  // Content & Calendar actions (/api/v1/content & /api/v1/calendar)
+  generateContentDraft: (input: {
+    topic: string;
+    audience: string;
+    platform: ContentItem["platform"];
+    format: ContentItem["format"];
+    tone: string;
+    call_to_action: string;
+  }) => Promise<ContentItem>;
+  updateContentItem: (id: string, patch: Partial<ContentItem>) => void;
+  saveContentItem: (id: string) => Promise<void>;
+  submitForApproval: (id: string) => Promise<void>;
+  approveContent: (id: string) => Promise<void>;
+  rejectContent: (id: string, comment: string) => Promise<void>;
+  duplicateContent: (id: string) => Promise<ContentItem | null>;
+  scheduleContent: (id: string, scheduledAt: string) => Promise<void>;
+  cancelSchedule: (id: string) => Promise<void>;
+  publishNow: (id: string) => Promise<void>;
 
-  reschedulePost: (id: string, date: string, time: string) => void;
-  retryFailedPost: (id: string) => void;
+  // Research actions (/api/v1/research)
+  createResearchReport: (input: {
+    market: string;
+    segment: string;
+    query: string;
+  }) => Promise<ResearchReport>;
+  convertFindingToContent: (excerpt: string, publisher: string) => Promise<string>;
+  convertFindingToLead: (excerpt: string, publisher: string, market: string) => Promise<string>;
 
-  addResearchBrief: (brief: ResearchBrief) => void;
-  convertFindingToContent: (fact: string, sourceName: string) => string;
-  convertFindingToLead: (fact: string, sourceName: string, market: string) => string;
+  // Leads & CRM actions (/api/v1/leads)
+  createLead: (input: {
+    contact_name: string;
+    company: string;
+    role_title: string;
+    industry?: string;
+    source?: string;
+  }) => Promise<void>;
+  updateLeadStage: (id: string, stage: LeadStage) => Promise<void>;
+  completeLeadFollowUp: (id: string, notes: string) => Promise<void>;
+  approveLeadOutreach: (id: string) => Promise<void>;
 
-  updateLeadStage: (id: string, stage: LeadStage) => void;
-  completeLeadFollowUp: (id: string, note: string) => void;
-  approveLeadOutreach: (id: string) => void;
-
-  connectIntegration: (id: string) => void;
-  disconnectIntegration: (id: string) => void;
-  updateBrandProfile: (brand: BrandProfile) => void;
+  // Integrations & Brand (/api/v1/integrations & /api/v1/brand-profile)
+  connectIntegration: (id: string) => Promise<void>;
+  disconnectIntegration: (id: string) => Promise<void>;
+  updateBrandProfile: (brand: BrandProfile) => Promise<void>;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const [drafts, setDrafts] = useState<ContentDraft[]>(INITIAL_DRAFTS);
-  const [calendarPosts, setCalendarPosts] = useState<CalendarPost[]>(
-    INITIAL_CALENDAR_POSTS
+  const backendMode: "live" | "demo" = isLiveBackendConfigured() ? "live" : "demo";
+
+  const [user, setUser] = useState<AuthUser | null>(DEMO_USER);
+  const [workspaces, setWorkspaces] = useState<WorkspaceInfo[]>(DEMO_WORKSPACES);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
+    DEMO_WORKSPACES[0].id
   );
-  const [researchBriefs, setResearchBriefs] = useState<ResearchBrief[]>(
-    INITIAL_RESEARCH_BRIEFS
+  const [members, setMembers] = useState<WorkspaceMember[]>(DEMO_MEMBERS);
+
+  const [contentItems, setContentItems] = useState<ContentItem[]>(
+    INITIAL_CONTENT_ITEMS
+  );
+  const [researchReports, setResearchReports] = useState<ResearchReport[]>(
+    INITIAL_RESEARCH_REPORTS
   );
   const [leads, setLeads] = useState<LeadRecord[]>(INITIAL_LEADS);
   const [integrations, setIntegrations] =
-    useState<IntegrationItem[]>(INITIAL_INTEGRATIONS);
+    useState<IntegrationRecord[]>(INITIAL_INTEGRATIONS);
   const [brand, setBrand] = useState<BrandProfile>(INITIAL_BRAND_PROFILE);
   const [activity, setActivity] = useState<ActivityItem[]>(INITIAL_ACTIVITY);
   const [isRefreshingData, setIsRefreshingData] = useState(false);
   const refreshTimerRef = useRef<number | null>(null);
+
+  const activeWorkspace =
+    workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
+  const role: WorkspaceRole = activeWorkspace.role;
+
+  // Role-based permission gates aligned with FastAPI spec Section 6
+  const canEdit = role === "owner" || role === "admin" || role === "editor";
+  const canApproveOrPublish = role === "owner" || role === "admin";
+  const canManageSettings = role === "owner" || role === "admin";
 
   const triggerDataRefresh = () => {
     if (refreshTimerRef.current) {
@@ -107,7 +181,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     refreshTimerRef.current = window.setTimeout(() => {
       setIsRefreshingData(false);
       refreshTimerRef.current = null;
-    }, 550);
+    }, 500);
   };
 
   const logActivity = (text: string, type: ActivityItem["type"]) => {
@@ -116,209 +190,452 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       {
         id: `act-${Date.now()}`,
         text,
-        meta: `Workspace Admin · Just now (${brand.timezone})`,
+        meta: `${user?.name ?? "Workspace User"} · Just now (${brand.timezone})`,
         type,
       },
       ...prev.slice(0, 14),
     ]);
   };
 
-  // Derive analytics provider connection state live from Integrations
+  // If NEXT_PUBLIC_API_BASE_URL is configured and token exists, hydrate from FastAPI
+  useEffect(() => {
+    if (!isLiveBackendConfigured()) return;
+    const token = getStoredAccessToken();
+    if (!token) return;
+
+    (async () => {
+      try {
+        const storedWs = getStoredWorkspaceId();
+        const me = await apiRequest<{ user: AuthUser }>("/auth/me");
+        setUser(me.user);
+        const wsList = await apiRequest<WorkspaceInfo[]>("/workspaces");
+        if (wsList.length > 0) {
+          setWorkspaces(wsList);
+          setActiveWorkspaceId(storedWs || wsList[0].id);
+        }
+      } catch {
+        // Keep demo fallback if backend unreachable
+      }
+    })();
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    if (isLiveBackendConfigured()) {
+      const res = await apiRequest<{
+        access_token: string;
+        refresh_token: string;
+        user: AuthUser;
+      }>("/auth/login", {
+        method: "POST",
+        skipAuth: true,
+        body: JSON.stringify({ email, password }),
+      });
+      setStoredTokens(res.access_token, res.refresh_token);
+      setUser(res.user);
+    } else {
+      setUser({
+        id: "usr-001",
+        name: email.split("@")[0] || "Workspace User",
+        email,
+        is_active: true,
+      });
+    }
+    triggerDataRefresh();
+  };
+
+  const register = async (
+    name: string,
+    email: string,
+    password: string,
+    workspaceName: string
+  ) => {
+    if (isLiveBackendConfigured()) {
+      const res = await apiRequest<{
+        access_token: string;
+        refresh_token: string;
+        user: AuthUser;
+        workspace: WorkspaceInfo;
+      }>("/auth/register", {
+        method: "POST",
+        skipAuth: true,
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          workspace_name: workspaceName,
+        }),
+      });
+      setStoredTokens(res.access_token, res.refresh_token);
+      setUser(res.user);
+      setWorkspaces([res.workspace]);
+      setActiveWorkspaceId(res.workspace.id);
+      setStoredWorkspaceId(res.workspace.id);
+    } else {
+      const newWs: WorkspaceInfo = {
+        id: `ws-${Date.now()}`,
+        name: workspaceName,
+        slug: workspaceName.toLowerCase().replace(/\s+/g, "-"),
+        timezone: "Asia/Kolkata",
+        plan: "Starter",
+        role: "owner",
+      };
+      setUser({ id: `usr-${Date.now()}`, name, email, is_active: true });
+      setWorkspaces((prev) => [newWs, ...prev]);
+      setActiveWorkspaceId(newWs.id);
+    }
+    triggerDataRefresh();
+  };
+
+  const logout = async () => {
+    if (isLiveBackendConfigured()) {
+      try {
+        await apiRequest("/auth/logout", { method: "POST" });
+      } catch {
+        // Ignore network errors on logout
+      }
+      clearStoredTokens();
+    }
+    setUser(null);
+  };
+
+  const switchWorkspace = (workspaceId: string) => {
+    const target = workspaces.find((w) => w.id === workspaceId);
+    if (!target) return;
+    setActiveWorkspaceId(workspaceId);
+    setStoredWorkspaceId(workspaceId);
+    setBrand((prev) => ({
+      ...prev,
+      workspace_id: workspaceId,
+      company_name: target.name,
+      timezone: target.timezone,
+    }));
+    logActivity(`Switched workspace to ${target.name} (${target.role})`, "settings");
+  };
+
+  const inviteMember = async (
+    name: string,
+    email: string,
+    memberRole: WorkspaceRole
+  ) => {
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/workspaces/${activeWorkspace.id}/members`, {
+        method: "POST",
+        body: JSON.stringify({ name, email, role: memberRole }),
+      });
+    }
+    setMembers((prev) => [
+      ...prev,
+      {
+        id: `mem-${Date.now()}`,
+        user_id: `usr-${Date.now()}`,
+        name,
+        email,
+        role: memberRole,
+        status: "invited",
+      },
+    ]);
+    logActivity(`Invited ${email} as ${memberRole}`, "settings");
+  };
+
+  // Analytics derived live from Integrations (never fake zeroes)
   const analyticsProviders: AnalyticsProviderSummary[] =
     INITIAL_ANALYTICS_PROVIDERS.map((prov) => {
-      if (prov.id === "prov-linkedin") {
-        const linked = integrations.find((i) => i.id === "int-linkedin");
-        const connected = linked?.status === "Connected";
-        return connected
-          ? {
-              ...prov,
-              connected: true,
-              impressions: prov.impressions ?? 18420,
-              enquiries: prov.enquiries ?? 14,
-              conversionRate: prov.conversionRate ?? "3.4%",
-              lastSynced: "Just now",
-            }
-          : { id: prov.id, provider: prov.provider, connected: false };
+      const map: Record<string, IntegrationRecord["provider"]> = {
+        "prov-linkedin": "linkedin",
+        "prov-x": "x",
+        "prov-ga4": "ga4",
+        "prov-hubspot": "hubspot",
+      };
+      const match = integrations.find((i) => i.provider === map[prov.id]);
+      const connected = match?.status === "connected";
+      if (!connected) {
+        return {
+          id: prov.id,
+          provider: prov.provider,
+          connected: false,
+          impressions: null,
+          enquiries: null,
+          conversion_rate: null,
+        };
       }
-      if (prov.id === "prov-x") {
-        const xInt = integrations.find((i) => i.id === "int-x");
-        const connected = xInt?.status === "Connected";
-        return connected
-          ? {
-              id: prov.id,
-              provider: prov.provider,
-              connected: true,
-              impressions: 6240,
-              enquiries: 5,
-              conversionRate: "2.1%",
-              lastSynced: "Just now",
-            }
-          : { id: prov.id, provider: prov.provider, connected: false };
-      }
-      if (prov.id === "prov-ga4") {
-        const ga4 = integrations.find((i) => i.id === "int-ga4");
-        const connected = ga4?.status === "Connected";
-        return connected
-          ? {
-              ...prov,
-              connected: true,
-              impressions: prov.impressions ?? 9640,
-              enquiries: prov.enquiries ?? 9,
-              conversionRate: prov.conversionRate ?? "2.8%",
-              lastSynced: "Just now",
-            }
-          : { id: prov.id, provider: prov.provider, connected: false };
-      }
-      if (prov.id === "prov-hubspot") {
-        const hub = integrations.find((i) => i.id === "int-hubspot");
-        const connected = hub?.status === "Connected";
-        return connected
-          ? {
-              id: prov.id,
-              provider: prov.provider,
-              connected: true,
-              impressions: 4120,
-              enquiries: 11,
-              conversionRate: "4.6%",
-              pipelineValue: "$70,500",
-              lastSynced: "Just now",
-            }
-          : { id: prov.id, provider: prov.provider, connected: false };
-      }
-      return prov;
+      return {
+        ...prov,
+        connected: true,
+        impressions: prov.impressions ?? (prov.id === "prov-x" ? 6240 : 4120),
+        enquiries: prov.enquiries ?? (prov.id === "prov-x" ? 5 : 11),
+        conversion_rate: prov.conversion_rate ?? (prov.id === "prov-x" ? "2.1%" : "4.6%"),
+        last_synced: "Just now",
+      };
     });
 
-  const addDraft = (draft: ContentDraft) => {
-    setDrafts((prev) => [draft, ...prev]);
-    logActivity(`Generated new draft "${draft.title}"`, "content");
-  };
-
-  const updateDraft = (id: string, patch: Partial<ContentDraft>) => {
-    setDrafts((prev) =>
-      prev.map((d) =>
-        d.id === id ? { ...d, ...patch, updatedAt: "Just now" } : d
-      )
-    );
-    if (patch.status === "In Review") {
-      const found = drafts.find((d) => d.id === id);
-      if (found) logActivity(`Submitted "${found.title}" for approval`, "content");
-    } else if (patch.status === "Approved") {
-      const found = drafts.find((d) => d.id === id);
-      if (found) logActivity(`Approved draft "${found.title}"`, "content");
+  const generateContentDraft = async (input: {
+    topic: string;
+    audience: string;
+    platform: ContentItem["platform"];
+    format: ContentItem["format"];
+    tone: string;
+    call_to_action: string;
+  }): Promise<ContentItem> => {
+    if (isLiveBackendConfigured()) {
+      const created = await apiRequest<ContentItem>("/content/generate", {
+        method: "POST",
+        idempotencyKey: createIdempotencyKey("gen"),
+        body: JSON.stringify(input),
+      });
+      setContentItems((prev) => [created, ...prev]);
+      logActivity(`Generated AI draft "${created.title}"`, "content");
+      return created;
     }
-  };
 
-  const saveDraft = (id: string) => {
-    const found = drafts.find((d) => d.id === id);
-    if (found) {
-      logActivity(`Saved edits to "${found.title}"`, "content");
-    }
-  };
-
-  const publishDraft = (id: string) => {
-    const target = drafts.find((d) => d.id === id);
-    if (!target || target.status !== "Approved") return;
-
-    setDrafts((prev) =>
-      prev.map((d) =>
-        d.id === id ? { ...d, status: "Published", updatedAt: "Just now" } : d
-      )
-    );
-    setCalendarPosts((prev) => [
-      {
-        id: `cal-${Date.now()}`,
-        title: target.title,
-        platform: target.platform,
-        scheduledDate: "2026-12-01",
-        scheduledTime: "12:30",
-        status: "Published",
-        owner: target.author,
-        excerpt: target.body.slice(0, 140),
-      },
-      ...prev,
-    ]);
-    logActivity(`Published "${target.title}" to ${target.platform}`, "calendar");
-  };
-
-  const reschedulePost = (id: string, date: string, time: string) => {
-    const target = calendarPosts.find((p) => p.id === id);
-    setCalendarPosts((prev) =>
-      prev.map((p) =>
-        p.id === id ? { ...p, scheduledDate: date, scheduledTime: time } : p
-      )
-    );
-    if (target) {
-      logActivity(
-        `Rescheduled "${target.title}" to ${date} at ${time}`,
-        "calendar"
-      );
-    }
-  };
-
-  const retryFailedPost = (id: string) => {
-    const target = calendarPosts.find((p) => p.id === id);
-    setCalendarPosts((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, status: "Scheduled", failureReason: undefined }
-          : p
-      )
-    );
-    if (target) {
-      logActivity(`Queued safe retry for "${target.title}"`, "calendar");
-    }
-  };
-
-  const addResearchBrief = (brief: ResearchBrief) => {
-    setResearchBriefs((prev) => [brief, ...prev]);
-    logActivity(`Saved Market Research brief "${brief.title}"`, "research");
-  };
-
-  const convertFindingToContent = (fact: string, sourceName: string) => {
-    const id = `cnt-${Date.now()}`;
-    const newDraft: ContentDraft = {
-      id,
-      title: `Insight: ${sourceName}`,
-      topic: fact.slice(0, 90),
-      audience: brand.primaryAudience,
-      platform: "LinkedIn",
-      format: "Post",
-      tone: "Educational",
-      cta: brand.defaultCta,
-      body: `Verified market finding (${sourceName}):\n"${fact}"\n\nWhat this means for growing businesses:\n- Focus on measurable operational outcomes from proof of concept to production.\n- Automate repetitive workflows with reliable, human-reviewed AI agents.\n\n${brand.defaultCta}`,
-      status: "Draft",
-      updatedAt: "Just now",
-      author: "Workspace Admin",
+    const body = `Topic: ${input.topic}\nAudience: ${input.audience}\n\n1. Start with the core business bottleneck before choosing AI tooling.\n2. Move from proof of concept to production with measurable outcomes.\n3. Keep human review in the loop for accuracy and trust.\n\nNext step: ${input.call_to_action}`;
+    const created: ContentItem = {
+      id: `cnt-${Date.now()}`,
+      workspace_id: activeWorkspace.id,
+      title: input.topic,
+      topic: input.topic,
+      audience: input.audience,
+      platform: input.platform,
+      format: input.format,
+      tone: input.tone,
+      call_to_action: input.call_to_action,
+      body,
+      status: "draft",
+      ai_generated: true,
+      requires_review: true,
+      author_name: user?.name ?? "Workspace User",
+      updated_at: "Just now",
     };
-    setDrafts((prev) => [newDraft, ...prev]);
+    setContentItems((prev) => [created, ...prev]);
+    logActivity(`Generated AI draft "${created.title}"`, "content");
+    return created;
+  };
+
+  const updateContentItem = (id: string, patch: Partial<ContentItem>) => {
+    setContentItems((prev) =>
+      prev.map((c) =>
+        c.id === id ? { ...c, ...patch, updated_at: "Just now" } : c
+      )
+    );
+  };
+
+  const saveContentItem = async (id: string) => {
+    const found = contentItems.find((c) => c.id === id);
+    if (!found) return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/content/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: found.title, body: found.body }),
+      });
+    }
+    logActivity(`Saved edits to "${found.title}"`, "content");
+  };
+
+  const submitForApproval = async (id: string) => {
+    const found = contentItems.find((c) => c.id === id);
+    if (!found) return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/content/${id}/submit-for-approval`, { method: "POST" });
+    }
+    updateContentItem(id, { status: "awaiting_approval" });
+    logActivity(`Submitted "${found.title}" for approval`, "content");
+  };
+
+  const approveContent = async (id: string) => {
+    const found = contentItems.find((c) => c.id === id);
+    if (!found) return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/content/${id}/approve`, { method: "POST" });
+    }
+    updateContentItem(id, { status: "approved", reviewer_comment: null });
+    logActivity(`Approved "${found.title}"`, "content");
+  };
+
+  const rejectContent = async (id: string, comment: string) => {
+    const found = contentItems.find((c) => c.id === id);
+    if (!found) return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/content/${id}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ comment }),
+      });
+    }
+    updateContentItem(id, { status: "draft", reviewer_comment: comment });
+    logActivity(`Returned "${found.title}" to draft with reviewer feedback`, "content");
+  };
+
+  const duplicateContent = async (id: string): Promise<ContentItem | null> => {
+    const found = contentItems.find((c) => c.id === id);
+    if (!found) return null;
+    if (isLiveBackendConfigured()) {
+      const dup = await apiRequest<ContentItem>(`/content/${id}/duplicate`, {
+        method: "POST",
+      });
+      setContentItems((prev) => [dup, ...prev]);
+      logActivity(`Duplicated "${found.title}" as new draft`, "content");
+      return dup;
+    }
+    const dup: ContentItem = {
+      ...found,
+      id: `cnt-${Date.now()}`,
+      title: `${found.title} (Copy)`,
+      status: "draft",
+      scheduled_at: null,
+      published_at: null,
+      updated_at: "Just now",
+    };
+    setContentItems((prev) => [dup, ...prev]);
+    logActivity(`Duplicated "${found.title}" as new draft`, "content");
+    return dup;
+  };
+
+  const scheduleContent = async (id: string, scheduledAt: string) => {
+    const found = contentItems.find((c) => c.id === id);
+    if (!found) return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/calendar/items/${id}/schedule`, {
+        method: "PATCH",
+        body: JSON.stringify({ scheduled_at: scheduledAt }),
+      });
+    }
+    updateContentItem(id, {
+      status: "scheduled",
+      scheduled_at: scheduledAt,
+      failure_reason: null,
+    });
+    logActivity(`Scheduled "${found.title}" for ${scheduledAt}`, "calendar");
+  };
+
+  const cancelSchedule = async (id: string) => {
+    const found = contentItems.find((c) => c.id === id);
+    if (!found) return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/calendar/items/${id}/schedule`, { method: "DELETE" });
+    }
+    updateContentItem(id, {
+      status: "approved",
+      scheduled_at: null,
+      failure_reason: null,
+    });
+    logActivity(`Cancelled schedule for "${found.title}" (draft preserved)`, "calendar");
+  };
+
+  const publishNow = async (id: string) => {
+    const found = contentItems.find((c) => c.id === id);
+    if (!found || found.status !== "approved") return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/calendar/items/${id}/publish-now`, {
+        method: "POST",
+        idempotencyKey: createIdempotencyKey("pub"),
+      });
+    }
+    updateContentItem(id, {
+      status: "published",
+      published_at: new Date().toISOString(),
+    });
+    logActivity(`Published "${found.title}" to ${found.platform}`, "calendar");
+  };
+
+  const createResearchReport = async (input: {
+    market: string;
+    segment: string;
+    query: string;
+  }): Promise<ResearchReport> => {
+    if (isLiveBackendConfigured()) {
+      const created = await apiRequest<ResearchReport>("/research", {
+        method: "POST",
+        idempotencyKey: createIdempotencyKey("res"),
+        body: JSON.stringify(input),
+      });
+      setResearchReports((prev) => [created, ...prev]);
+      logActivity(`Created research report "${created.market}"`, "research");
+      return created;
+    }
+
+    const report: ResearchReport = {
+      id: `res-${Date.now()}`,
+      workspace_id: activeWorkspace.id,
+      query: input.query,
+      market: input.market,
+      segment: input.segment,
+      status: "completed",
+      created_at: "Just now",
+      summary: `Saved research brief for "${input.query}". Sourced facts and AI recommendations are separated below.`,
+      sources: [
+        {
+          id: `ev-${Date.now()}`,
+          excerpt:
+            "Growing businesses adopting Conversational AI and AI-powered search report faster response times when workflows are scoped around measurable outcomes.",
+          title: "AI Automation Industry Benchmark",
+          publisher: "McKinsey Insights",
+          source_url: "https://www.mckinsey.com/capabilities/quantumblack/our-insights",
+          retrieved_at: "2026-12-03",
+          evidence_type: "high",
+        },
+      ],
+      ai_recommendations: [
+        "Publish a concise case study demonstrating proof-of-concept to production AI delivery.",
+        `Offer '${brand.default_cta}' to qualify prospects around Conversational AI, EdTech AI, or AI-Powered Search.`,
+      ],
+    };
+    setResearchReports((prev) => [report, ...prev]);
+    logActivity(`Saved research report "${report.market}"`, "research");
+    return report;
+  };
+
+  const convertFindingToContent = async (
+    excerpt: string,
+    publisher: string
+  ): Promise<string> => {
+    const id = `cnt-${Date.now()}`;
+    const newItem: ContentItem = {
+      id,
+      workspace_id: activeWorkspace.id,
+      title: `Insight: ${publisher}`,
+      topic: excerpt.slice(0, 90),
+      audience: brand.audience,
+      platform: "linkedin",
+      format: "text_post",
+      tone: "educational",
+      call_to_action: brand.default_cta,
+      body: `Verified market finding (${publisher}):\n"${excerpt}"\n\nWhat this means for growing businesses:\n- Focus on measurable operational outcomes from proof of concept to production.\n- Keep human review in the loop.\n\n${brand.default_cta}`,
+      status: "draft",
+      ai_generated: true,
+      requires_review: true,
+      author_name: user?.name ?? "Workspace User",
+      updated_at: "Just now",
+    };
+    setContentItems((prev) => [newItem, ...prev]);
     logActivity(`Converted research finding into Content Draft`, "content");
     return id;
   };
 
-  const convertFindingToLead = (
-    fact: string,
-    sourceName: string,
+  const convertFindingToLead = async (
+    excerpt: string,
+    publisher: string,
     market: string
-  ) => {
+  ): Promise<string> => {
     const id = `lead-${Date.now()}`;
     const newLead: LeadRecord = {
       id,
-      name: "Target Account Prospect",
+      workspace_id: activeWorkspace.id,
+      contact_name: "Target Account Prospect",
       company: `${market} Opportunity`,
-      role: "VP Engineering",
-      source: `Market Research (${sourceName})`,
-      verifiedNeed: fact,
-      fitRationale: `Matched from saved Market Research brief targeting ${market}.`,
-      owner: "Haman Thapa",
-      stage: "New",
-      nextFollowUp: "2026-12-04",
+      role_title: "Head of Operations",
+      source: `Market Research (${publisher})`,
+      verified_need: excerpt,
+      fit_rationale: `Matched from saved Market Research report targeting ${market}.`,
+      owner_name: user?.name ?? "Haman Thapa",
+      status: "new",
+      next_follow_up_at: "2026-12-06",
       overdue: false,
-      outreachDraft: `Hi — based on recent findings from ${sourceName}, businesses in ${market} are automating repetitive workflows with practical AI agents. Would you like to ${brand.defaultCta}?`,
-      outreachApproved: false,
-      notes: [
+      outreach_draft: `Hi — based on recent findings from ${publisher}, businesses in ${market} are automating repetitive workflows with practical AI agents. Would you like to ${brand.default_cta}?`,
+      outreach_approved: false,
+      activities: [
         {
-          date: "Dec 1, 2026",
-          text: `Created from Market Research finding (${sourceName}).`,
+          id: `la-${Date.now()}`,
+          activity_type: "note",
+          notes: `Created from Market Research finding (${publisher}).`,
+          occurred_at: "Dec 3, 2026",
         },
       ],
     };
@@ -327,120 +644,225 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return id;
   };
 
-  const updateLeadStage = (id: string, stage: LeadStage) => {
+  const createLead = async (input: {
+    contact_name: string;
+    company: string;
+    role_title: string;
+    industry?: string;
+    source?: string;
+  }) => {
+    if (isLiveBackendConfigured()) {
+      const created = await apiRequest<LeadRecord>("/leads", {
+        method: "POST",
+        idempotencyKey: createIdempotencyKey("lead"),
+        body: JSON.stringify(input),
+      });
+      setLeads((prev) => [created, ...prev]);
+      logActivity(`Added lead ${created.contact_name} (${created.company})`, "lead");
+      return;
+    }
+
+    const lead: LeadRecord = {
+      id: `lead-${Date.now()}`,
+      workspace_id: activeWorkspace.id,
+      contact_name: input.contact_name,
+      company: input.company,
+      role_title: input.role_title,
+      industry: input.industry,
+      source: input.source ?? "Manual Entry",
+      verified_need: "Discovery call requested to scope AI automation.",
+      fit_rationale: "Aligned with DevOpsMinders flagship AI solutions.",
+      owner_name: user?.name ?? "Arshdeep Kaur",
+      status: "new",
+      next_follow_up_at: "2026-12-06",
+      overdue: false,
+      outreach_draft: `Hi ${input.contact_name} — thanks for connecting with ${brand.company_name}. Would you like to ${brand.default_cta} to discuss ${input.company}'s workflow goals?`,
+      outreach_approved: false,
+      activities: [
+        {
+          id: `la-${Date.now()}`,
+          activity_type: "note",
+          notes: "Lead created in workspace CRM.",
+          occurred_at: "Dec 3, 2026",
+        },
+      ],
+    };
+    setLeads((prev) => [lead, ...prev]);
+    logActivity(`Added lead ${lead.contact_name} (${lead.company})`, "lead");
+  };
+
+  const updateLeadStage = async (id: string, stage: LeadStage) => {
     const target = leads.find((l) => l.id === id);
+    if (!target) return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/leads/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: stage }),
+      });
+    }
     setLeads((prev) =>
       prev.map((l) =>
         l.id === id
           ? {
               ...l,
-              stage,
-              notes: [
+              status: stage,
+              activities: [
                 {
-                  date: "Dec 1, 2026",
-                  text: `Stage updated from ${l.stage} to ${stage}.`,
+                  id: `la-${Date.now()}`,
+                  activity_type: "stage_change",
+                  notes: `Stage updated from ${l.status} to ${stage}.`,
+                  occurred_at: "Dec 3, 2026",
                 },
-                ...l.notes,
+                ...l.activities,
               ],
             }
           : l
       )
     );
-    if (target) {
-      logActivity(`Moved ${target.name} (${target.company}) to ${stage}`, "lead");
-    }
+    logActivity(`Moved ${target.contact_name} (${target.company}) to ${stage}`, "lead");
   };
 
-  const completeLeadFollowUp = (id: string, note: string) => {
+  const completeLeadFollowUp = async (id: string, notes: string) => {
     const target = leads.find((l) => l.id === id);
+    if (!target) return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/leads/${id}/mark-follow-up-complete`, {
+        method: "POST",
+        body: JSON.stringify({ notes }),
+      });
+    }
     setLeads((prev) =>
       prev.map((l) =>
         l.id === id
           ? {
               ...l,
               overdue: false,
-              nextFollowUp: "2026-12-08",
-              notes: [
-                { date: "Dec 1, 2026", text: `Follow-up completed: ${note}` },
-                ...l.notes,
+              next_follow_up_at: "2026-12-10",
+              activities: [
+                {
+                  id: `la-${Date.now()}`,
+                  activity_type: "note",
+                  notes: `Follow-up completed: ${notes}`,
+                  occurred_at: "Dec 3, 2026",
+                },
+                ...l.activities,
               ],
             }
           : l
       )
     );
-    if (target) {
-      logActivity(`Completed follow-up for ${target.name}`, "lead");
-    }
+    logActivity(`Completed follow-up for ${target.contact_name}`, "lead");
   };
 
-  const approveLeadOutreach = (id: string) => {
+  const approveLeadOutreach = async (id: string) => {
     const target = leads.find((l) => l.id === id);
+    if (!target) return;
     setLeads((prev) =>
-      prev.map((l) => (l.id === id ? { ...l, outreachApproved: true } : l))
+      prev.map((l) => (l.id === id ? { ...l, outreach_approved: true } : l))
     );
-    if (target) {
-      logActivity(`Approved outreach draft for ${target.name}`, "lead");
-    }
+    logActivity(`Approved outreach draft for ${target.contact_name}`, "lead");
   };
 
-  const connectIntegration = (id: string) => {
+  const connectIntegration = async (id: string) => {
     const target = integrations.find((i) => i.id === id);
+    if (!target) return;
+    if (isLiveBackendConfigured()) {
+      const res = await apiRequest<{ redirect_url?: string }>(
+        `/integrations/${target.provider}/connect`,
+        { method: "POST" }
+      );
+      if (res.redirect_url) {
+        window.location.href = res.redirect_url;
+        return;
+      }
+    }
     setIntegrations((prev) =>
       prev.map((i) =>
         i.id === id
           ? {
               ...i,
-              status: "Connected",
-              accountLabel: i.accountLabel ?? "Connected via backend OAuth",
+              status: "connected",
+              account_label: i.account_label ?? "Connected via backend OAuth",
             }
           : i
       )
     );
-    if (target) {
-      logActivity(`Connected ${target.name} via backend OAuth`, "settings");
-    }
+    logActivity(`Connected ${target.display_name} via backend OAuth`, "settings");
   };
 
-  const disconnectIntegration = (id: string) => {
+  const disconnectIntegration = async (id: string) => {
     const target = integrations.find((i) => i.id === id);
+    if (!target) return;
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/integrations/${id}`, { method: "DELETE" });
+    }
     setIntegrations((prev) =>
       prev.map((i) =>
         i.id === id
-          ? { ...i, status: "Not Connected", accountLabel: undefined }
+          ? { ...i, status: "not_connected", account_label: null }
           : i
       )
     );
-    if (target) {
-      logActivity(`Disconnected ${target.name}`, "settings");
-    }
+    logActivity(`Disconnected ${target.display_name}`, "settings");
   };
 
-  const updateBrandProfile = (nextBrand: BrandProfile) => {
+  const updateBrandProfile = async (nextBrand: BrandProfile) => {
+    if (isLiveBackendConfigured()) {
+      await apiRequest("/brand-profile", {
+        method: "PUT",
+        body: JSON.stringify(nextBrand),
+      });
+    }
     setBrand(nextBrand);
-    logActivity(`Updated Brand Profile (${nextBrand.companyName})`, "settings");
+    setWorkspaces((prev) =>
+      prev.map((w) =>
+        w.id === activeWorkspace.id
+          ? { ...w, name: nextBrand.company_name, timezone: nextBrand.timezone }
+          : w
+      )
+    );
+    logActivity(`Updated Brand Profile (${nextBrand.company_name})`, "settings");
   };
 
   return (
     <WorkspaceContext.Provider
       value={{
-        drafts,
-        calendarPosts,
-        researchBriefs,
+        user,
+        workspaces,
+        activeWorkspace,
+        role,
+        members,
+        backendMode,
+        canEdit,
+        canApproveOrPublish,
+        canManageSettings,
+        login,
+        register,
+        logout,
+        switchWorkspace,
+        inviteMember,
+        contentItems,
+        researchReports,
         leads,
         analyticsProviders,
         integrations,
         brand,
         activity,
         isRefreshingData,
-        addDraft,
-        updateDraft,
-        saveDraft,
-        publishDraft,
-        reschedulePost,
-        retryFailedPost,
-        addResearchBrief,
+        generateContentDraft,
+        updateContentItem,
+        saveContentItem,
+        submitForApproval,
+        approveContent,
+        rejectContent,
+        duplicateContent,
+        scheduleContent,
+        cancelSchedule,
+        publishNow,
+        createResearchReport,
         convertFindingToContent,
         convertFindingToLead,
+        createLead,
         updateLeadStage,
         completeLeadFollowUp,
         approveLeadOutreach,

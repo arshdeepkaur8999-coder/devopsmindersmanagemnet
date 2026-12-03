@@ -16,8 +16,7 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export default function DashboardPage() {
   const {
-    drafts,
-    calendarPosts,
+    contentItems,
     leads,
     analyticsProviders,
     integrations,
@@ -27,28 +26,30 @@ export default function DashboardPage() {
     null
   );
 
-  const draftsInReview = drafts.filter(
-    (d) => d.status === "Draft" || d.status === "In Review"
+  const scheduledOrPublished = contentItems.filter(
+    (c) => c.status === "scheduled" || c.status === "published" || c.status === "approved" || c.status === "failed"
+  );
+  const draftsInReview = contentItems.filter(
+    (c) => c.status === "draft" || c.status === "awaiting_approval"
   );
   const qualifiedLeads = leads.filter(
-    (l) => l.stage === "Qualified" || l.stage === "Proposal" || l.stage === "Won"
+    (l) => l.status === "qualified" || l.status === "proposal" || l.status === "won"
   );
   const overdueLeads = leads.filter((l) => l.overdue);
-  const failedPosts = calendarPosts.filter((p) => p.status === "Failed");
+  const failedPosts = contentItems.filter((c) => c.status === "failed");
 
   const connectedEnquiries = analyticsProviders
     .filter((p) => p.connected)
     .reduce((sum, p) => sum + (p.enquiries ?? 0), 0);
   const socialChannels = integrations.filter((i) => i.category === "Social");
-  const connectedSocial = socialChannels.filter((i) => i.status === "Connected");
+  const connectedSocial = socialChannels.filter((i) => i.status === "connected");
 
   return (
     <div className="space-y-6">
-      {/* Row 1: 3 Clean KPI Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <KpiCard
           label="Posts this month"
-          value={pad2(calendarPosts.length)}
+          value={pad2(scheduledOrPublished.length)}
           href="/calendar"
         />
         <KpiCard
@@ -63,13 +64,12 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Row 2 & 3: Clean 2x2 Action Cards */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <ActionCard
           title="Today's priorities"
           lines={[
             `Review ${draftsInReview.length} content ${draftsInReview.length === 1 ? "draft" : "drafts"}`,
-            `Follow up with ${overdueLeads.length > 0 ? `${overdueLeads.length} overdue` : leads.length} prospect${leads.length === 1 ? "" : "s"}`,
+            `Follow up with ${overdueLeads.length} overdue ${overdueLeads.length === 1 ? "prospect" : "prospects"}`,
             failedPosts.length > 0
               ? `${failedPosts.length} failed post preserved for safe retry`
               : "Check social account status",
@@ -90,7 +90,7 @@ export default function DashboardPage() {
           lines={[
             `Verified enquiries: ${connectedEnquiries}`,
             connectedSocial.length > 0
-              ? `Social channels connected: ${connectedSocial.length} of ${socialChannels.length} (${connectedSocial.map((s) => s.name).join(", ")})`
+              ? `Social channels connected: ${connectedSocial.length} of ${socialChannels.length} (${connectedSocial.map((s) => s.display_name).join(", ")})`
               : "Social channels connected: 0 — connect in Settings",
             "Use real metrics only",
           ]}
@@ -110,7 +110,6 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Priorities Drawer */}
       <SlideDrawer
         open={drawer === "tasks"}
         title="Today's priorities"
@@ -127,11 +126,11 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-1.5 text-sm font-semibold text-forest">
                   <AlertTriangle className="w-4 h-4 text-[#9E2A2B] shrink-0" />
                   <span className="truncate">
-                    Overdue: {lead.name} ({lead.company})
+                    Overdue: {lead.contact_name} ({lead.company})
                   </span>
                 </div>
                 <p className="text-xs text-slate-copy mt-0.5">
-                  Due {lead.nextFollowUp} · Owner: {lead.owner}
+                  Due {lead.next_follow_up_at} · Owner: {lead.owner_name}
                 </p>
               </div>
               <Link href="/leads" onClick={() => setDrawer(null)}>
@@ -149,13 +148,13 @@ export default function DashboardPage() {
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <StatusBadge label="Failed" tone="error" />
+                  <StatusBadge label="failed" tone="error" />
                   <span className="text-sm font-semibold text-forest truncate">
                     {post.title}
                   </span>
                 </div>
                 <p className="text-xs text-slate-copy mt-1">
-                  {post.failureReason}
+                  {post.failure_reason}
                 </p>
               </div>
               <Link href="/calendar" onClick={() => setDrawer(null)}>
@@ -175,14 +174,14 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-2">
                   <StatusBadge
                     label={draft.status}
-                    tone={draft.status === "In Review" ? "warning" : "neutral"}
+                    tone={draft.status === "awaiting_approval" ? "warning" : "neutral"}
                   />
                   <span className="text-sm font-semibold text-forest truncate">
                     {draft.title}
                   </span>
                 </div>
                 <p className="text-xs text-muted-copy mt-1">
-                  {draft.platform} · {draft.updatedAt}
+                  {draft.platform} · {draft.updated_at}
                 </p>
               </div>
               <Link href="/content" onClick={() => setDrawer(null)}>
@@ -204,11 +203,10 @@ export default function DashboardPage() {
         </div>
       </SlideDrawer>
 
-      {/* Activity Drawer */}
       <SlideDrawer
         open={drawer === "activity"}
         title="Recent activity"
-        subtitle="Live log of actions across all modules."
+        subtitle="GET /api/v1/dashboard/activity"
         onClose={() => setDrawer(null)}
       >
         <ul className="divide-y divide-border-subtle">
@@ -221,7 +219,6 @@ export default function DashboardPage() {
         </ul>
       </SlideDrawer>
 
-      {/* Quick Actions Drawer */}
       <SlideDrawer
         open={drawer === "quick"}
         title="Quick actions"

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2, Menu, Search, X } from "lucide-react";
+import { ChevronsUpDown, Loader2, LogOut, Menu, Search, X } from "lucide-react";
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 const NAV_ITEMS = [
@@ -24,10 +24,22 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { brand, isRefreshingData } = useWorkspace();
+  const {
+    user,
+    workspaces,
+    activeWorkspace,
+    role,
+    backendMode,
+    brand,
+    isRefreshingData,
+    switchWorkspace,
+    logout,
+  } = useWorkspace();
+
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [booting, setBooting] = useState(true);
   const [routeTransitioning, setRouteTransitioning] = useState(false);
@@ -46,6 +58,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [pathname]);
 
+  // Auth routes render without the workspace sidebar/header
+  if (pathname === "/login" || pathname === "/register") {
+    return <>{children}</>;
+  }
+
   const currentNav =
     NAV_ITEMS.find((item) => item.href === pathname) ?? NAV_ITEMS[0];
 
@@ -53,9 +70,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     item.label.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const initials = (user?.name ?? "AK")
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   const renderSidebarContent = () => (
     <div className="flex flex-col h-full bg-surface">
-      {/* Brand Header matching wireframe */}
+      {/* Brand Header */}
       <div className="px-6 pt-6 pb-5">
         <Link
           href="/dashboard"
@@ -65,7 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="w-10 h-10 rounded-[10px] bg-white border border-border-subtle p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
             <Image
               src="/devopsminders-logo.jpg"
-              alt={`${brand.companyName} logo`}
+              alt={`${brand.company_name} logo`}
               width={36}
               height={36}
               className="w-full h-full object-contain rounded-[7px]"
@@ -73,15 +97,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           </div>
           <span className="text-sm font-bold tracking-wide text-forest uppercase truncate">
-            {brand.companyName}
+            {activeWorkspace.name}
           </span>
         </Link>
-        <div className="mt-3 text-[11px] font-semibold tracking-wider text-forest uppercase">
-          GROWTHOS AI
+        <div className="mt-3 flex items-center justify-between text-[11px] font-semibold tracking-wider text-forest uppercase">
+          <span>GROWTHOS AI</span>
+          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-soft-green text-forest capitalize">
+            {role}
+          </span>
         </div>
       </div>
 
-      {/* Clean text navigation matching wireframe */}
+      {/* Navigation */}
       <nav aria-label="Main navigation" className="flex-1 px-4 space-y-1.5">
         {NAV_ITEMS.map((item) => {
           const active =
@@ -112,10 +139,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Simple bottom workspace pill matching wireframe */}
-      <div className="p-4">
-        <div className="rounded-[10px] bg-soft-green px-4 py-3 text-xs font-medium text-forest truncate">
-          Workspace: {brand.companyName}
+      {/* Multi-Tenant Workspace Switcher */}
+      <div className="p-4 space-y-2 border-t border-border-subtle">
+        <label
+          htmlFor="workspace-switcher"
+          className="block text-[11px] font-semibold text-slate-copy uppercase tracking-wide"
+        >
+          Active Workspace
+        </label>
+        <div className="relative">
+          <select
+            id="workspace-switcher"
+            value={activeWorkspace.id}
+            onChange={(e) => switchWorkspace(e.target.value)}
+            className="w-full appearance-none rounded-[10px] bg-soft-green border border-light-green px-3.5 py-2.5 pr-8 text-xs font-semibold text-forest cursor-pointer"
+          >
+            {workspaces.map((ws) => (
+              <option key={ws.id} value={ws.id}>
+                {ws.name} ({ws.role})
+              </option>
+            ))}
+          </select>
+          <ChevronsUpDown
+            className="w-3.5 h-3.5 text-forest absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+        </div>
+        <div className="text-[11px] text-muted-copy flex items-center justify-between px-1">
+          <span>Plan: {activeWorkspace.plan}</span>
+          <span>{backendMode === "live" ? "FastAPI Live" : "Demo API"}</span>
         </div>
       </div>
     </div>
@@ -133,7 +185,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="w-16 h-16 rounded-[16px] bg-white border border-border-subtle p-1.5 flex items-center justify-center shadow-md mb-4">
             <Image
               src="/devopsminders-logo.jpg"
-              alt={`${brand.companyName} logo`}
+              alt={`${brand.company_name} logo`}
               width={52}
               height={52}
               className="w-full h-full object-contain rounded-[10px]"
@@ -141,17 +193,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           </div>
           <div className="text-base font-bold tracking-wide text-forest uppercase">
-            {brand.companyName}
+            {activeWorkspace.name}
           </div>
           <div className="text-xs font-medium text-slate-copy mt-0.5">
-            GrowthOS AI · Preparing workspace...
+            GrowthOS AI · Preparing multi-tenant workspace...
           </div>
           <div className="mt-4 w-48 h-2 rounded-full bg-soft-green border border-border-subtle overflow-hidden">
             <div className="h-full w-2/3 rounded-full bg-lemon border-r-2 border-forest animate-pulse" />
           </div>
         </div>
       )}
-      {/* Desktop Sidebar — Clean White Surface */}
+
+      {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-[248px] bg-surface border-r border-border-subtle shrink-0">
         {renderSidebarContent()}
       </aside>
@@ -180,7 +233,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Clean Minimal Top Bar matching wireframe: Page Title left, Search / Help / AK right */}
         <header className="relative h-16 sm:h-[72px] bg-surface border-b border-border-subtle px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20 min-w-0">
           {(isRefreshingData || routeTransitioning) && (
             <div
@@ -204,7 +256,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </h1>
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm text-slate-copy shrink-0">
+          <div className="relative flex items-center gap-3 sm:gap-6 text-xs sm:text-sm text-slate-copy shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -220,13 +272,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               Help
             </button>
-            <Link
-              href="/settings"
-              title={`${brand.companyName} Workspace`}
-              className="font-semibold text-forest hover:opacity-80 transition-opacity"
+            <button
+              type="button"
+              onClick={() => setUserMenuOpen((v) => !v)}
+              className="font-semibold text-forest hover:opacity-80 transition-opacity cursor-pointer"
             >
-              AK
-            </Link>
+              {initials}
+            </button>
+
+            {userMenuOpen && (
+              <div className="absolute right-0 top-12 w-60 bg-surface border border-border-subtle rounded-[12px] shadow-lg p-3 space-y-2.5 z-30">
+                <div className="pb-2 border-b border-border-subtle">
+                  <div className="text-sm font-semibold text-forest truncate">
+                    {user?.name ?? "Guest"}
+                  </div>
+                  <div className="text-xs text-muted-copy truncate">
+                    {user?.email ?? "Not signed in"}
+                  </div>
+                  <div className="text-[11px] text-forest mt-1">
+                    Role: <strong className="capitalize">{role}</strong> ·{" "}
+                    {activeWorkspace.name}
+                  </div>
+                </div>
+                <Link
+                  href="/settings"
+                  onClick={() => setUserMenuOpen(false)}
+                  className="block px-2.5 py-2 rounded-[8px] text-xs font-medium text-forest hover:bg-soft-green"
+                >
+                  Integrations, Brand &amp; Members
+                </Link>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setUserMenuOpen(false);
+                    await logout();
+                    router.push("/login");
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-xs font-medium text-[#9E2A2B] hover:bg-[#FDECEC] flex items-center gap-2 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
         </header>
 
@@ -244,11 +332,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface border border-light-green shadow-md text-xs font-medium text-forest"
         >
           <Loader2 className="w-3.5 h-3.5 animate-spin text-forest shrink-0" />
-          <span>Updating workspace data...</span>
+          <span>Syncing workspace data...</span>
         </div>
       )}
 
-      {/* Floating Help Modal (prevents any page layout jump) */}
+      {/* Floating Help Modal */}
       {helpOpen && (
         <div
           role="dialog"
@@ -267,7 +355,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="relative z-10 w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between gap-3">
               <h2 className="text-base font-semibold text-forest">
-                GrowthOS AI Help &amp; Guide
+                GrowthOS AI Help &amp; SaaS Guide
               </h2>
               <button
                 type="button"
@@ -280,18 +368,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="p-5 space-y-3 text-xs sm:text-sm text-slate-copy leading-relaxed">
               <div className="p-3.5 rounded-[10px] bg-soft-green text-forest">
-                <strong>Interactive Cards:</strong> Click any Lemon Yellow
-                button on a card to open its workspace drawer.
+                <strong>Multi-Tenant Workspaces:</strong> Switch workspaces in
+                the bottom-left sidebar. Permissions adapt automatically by role
+                (Owner, Admin, Editor, Viewer).
               </div>
               <div className="p-3.5 rounded-[10px] border border-border-subtle">
-                <strong className="text-forest">Approval Safety:</strong> All AI
-                drafts start as <em>Draft</em> and require explicit human
-                approval before publishing or outreach.
+                <strong className="text-forest">FastAPI /api/v1 Ready:</strong>{" "}
+                Set <code className="text-xs">NEXT_PUBLIC_API_BASE_URL</code> to
+                connect directly to your Python FastAPI backend.
               </div>
               <div className="p-3.5 rounded-[10px] border border-border-subtle">
-                <strong className="text-forest">Honest Metrics:</strong>{" "}
-                Disconnected channels always show <em>Not connected</em> /{" "}
-                <em>Not available</em> rather than zero.
+                <strong className="text-forest">Approval Safety:</strong> AI
+                drafts start as <em>draft</em> and require human approval before
+                publishing or outreach.
               </div>
             </div>
           </div>

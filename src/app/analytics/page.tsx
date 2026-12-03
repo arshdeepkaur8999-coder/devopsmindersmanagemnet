@@ -48,14 +48,14 @@ export default function AnalyticsPage() {
         ["Provider", "Status", "Impressions", "Enquiries", "Conversion"],
         ...analyticsProviders.map((p) => [
           p.provider,
-          p.connected ? "Connected" : "Not connected",
-          p.connected && p.impressions !== undefined
+          p.connected ? "connected" : "not_connected",
+          p.connected && p.impressions != null
             ? String(Math.round(p.impressions * mult))
             : "Not available",
-          p.connected && p.enquiries !== undefined
+          p.connected && p.enquiries != null
             ? String(Math.round(p.enquiries * mult))
             : "Not available",
-          p.connected && p.conversionRate ? p.conversionRate : "Not available",
+          p.connected && p.conversion_rate ? p.conversion_rate : "Not available",
         ]),
       ];
       const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], {
@@ -77,13 +77,10 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
 
-      {/* Row 1: 3 Clean KPI Cards matching Screen 6 wireframe */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <KpiCard
           label="Content reach"
-          value={
-            connected.length > 0 ? totalImpressions.toLocaleString() : "—"
-          }
+          value={connected.length > 0 ? totalImpressions.toLocaleString() : "—"}
           caption={
             connected.length > 0
               ? `Connected (${dateRange.toUpperCase()})`
@@ -103,15 +100,12 @@ export default function AnalyticsPage() {
         />
         <KpiCard
           label="Lead conversion"
-          value={hubspot?.connected ? hubspot.conversionRate ?? "4.6%" : "—"}
-          caption={
-            hubspot?.connected ? "HubSpot CRM synced" : "Not connected"
-          }
+          value={hubspot?.connected ? hubspot.conversion_rate ?? "4.6%" : "—"}
+          caption={hubspot?.connected ? "HubSpot CRM synced" : "Not connected"}
           onClick={() => setDrawer("funnel")}
         />
       </section>
 
-      {/* Row 2 & 3: Clean 2x2 Action Cards matching Screen 6 wireframe */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <ActionCard
           title="Brand performance"
@@ -158,11 +152,10 @@ export default function AnalyticsPage() {
         />
       </section>
 
-      {/* Brand Performance & Export Drawer */}
       <SlideDrawer
         open={drawer === "report"}
         title="Brand performance report"
-        subtitle="Disconnected services are labelled Not connected / Not available."
+        subtitle="GET /api/v1/analytics/overview · Disconnected providers stay null/unavailable"
         onClose={() => setDrawer(null)}
       >
         <div className="space-y-4">
@@ -203,7 +196,7 @@ export default function AnalyticsPage() {
                     {p.provider}
                   </span>
                   <StatusBadge
-                    label={p.connected ? "Connected" : "Not connected"}
+                    label={p.connected ? "connected" : "not_connected"}
                     tone={p.connected ? "success" : "neutral"}
                   />
                 </div>
@@ -211,7 +204,7 @@ export default function AnalyticsPage() {
                   <div>
                     <div className="text-muted-copy">Impressions</div>
                     <div className="font-semibold text-forest">
-                      {p.connected && p.impressions !== undefined
+                      {p.connected && p.impressions != null
                         ? Math.round(p.impressions * mult).toLocaleString()
                         : "Not available"}
                     </div>
@@ -219,7 +212,7 @@ export default function AnalyticsPage() {
                   <div>
                     <div className="text-muted-copy">Enquiries</div>
                     <div className="font-semibold text-forest">
-                      {p.connected && p.enquiries !== undefined
+                      {p.connected && p.enquiries != null
                         ? Math.round(p.enquiries * mult)
                         : "Not available"}
                     </div>
@@ -227,7 +220,9 @@ export default function AnalyticsPage() {
                   <div>
                     <div className="text-muted-copy">Conversion</div>
                     <div className="font-semibold text-forest">
-                      {p.connected ? p.conversionRate : "Not available"}
+                      {p.connected && p.conversion_rate
+                        ? p.conversion_rate
+                        : "Not available"}
                     </div>
                   </div>
                 </div>
@@ -243,7 +238,6 @@ export default function AnalyticsPage() {
         </div>
       </SlideDrawer>
 
-      {/* Content Performance Drawer */}
       <SlideDrawer
         open={drawer === "posts"}
         title="Connected channel share"
@@ -265,18 +259,13 @@ export default function AnalyticsPage() {
               return (
                 <div key={prov.id} className="space-y-1.5">
                   <div className="flex justify-between text-sm">
-                    <span className="font-medium text-forest">
-                      {prov.provider}
-                    </span>
+                    <span className="font-medium text-forest">{prov.provider}</span>
                     <span className="text-xs text-slate-copy">
                       {count.toLocaleString()} ({pct}%)
                     </span>
                   </div>
                   <div className="w-full h-2.5 rounded-full bg-soft-green overflow-hidden">
-                    <div
-                      className="h-full bg-forest rounded-full"
-                      style={{ width: `${pct}%` }}
-                    />
+                    <div className="h-full bg-forest rounded-full" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
               );
@@ -285,11 +274,10 @@ export default function AnalyticsPage() {
         </div>
       </SlideDrawer>
 
-      {/* Funnel Drawer */}
       <SlideDrawer
         open={drawer === "funnel"}
         title="Business funnel"
-        subtitle="Visitors → Enquiries → Qualified leads"
+        subtitle="GET /api/v1/analytics/leads-funnel"
         onClose={() => setDrawer(null)}
       >
         <div className="space-y-3 text-sm">
@@ -312,7 +300,6 @@ export default function AnalyticsPage() {
         </div>
       </SlideDrawer>
 
-      {/* Recommendations Drawer */}
       <SlideDrawer
         open={drawer === "actions"}
         title="Next recommendations"

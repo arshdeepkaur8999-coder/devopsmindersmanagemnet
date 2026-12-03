@@ -1,0 +1,168 @@
+import type { ApiErrorEnvelope } from "./api-types";
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "";
+
+export const isLiveBackendConfigured = () => Boolean(API_BASE_URL);
+
+const ACCESS_TOKEN_KEY = "growthos_access_token";
+const REFRESH_TOKEN_KEY = "growthos_refresh_token";
+const ACTIVE_WORKSPACE_KEY = "growthos_workspace_id";
+
+export function getStoredAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.sessionStorage.getItem(ACCESS_TOKEN_KEY);
+}
+
+export function setStoredTokens(accessToken: string, refreshToken?: string) {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+  if (refreshToken) {
+    window.sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  }
+}
+
+export function clearStoredTokens() {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+  window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+  window.sessionStorage.removeItem(ACTIVE_WORKSPACE_KEY);
+}
+
+export function getStoredWorkspaceId(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.sessionStorage.getItem(ACTIVE_WORKSPACE_KEY);
+}
+
+export function setStoredWorkspaceId(workspaceId: string) {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.setItem(ACTIVE_WORKSPACE_KEY, workspaceId);
+}
+
+export class ApiClientError extends Error {
+  code: string;
+  status: number;
+  requestId?: string;
+  details?: { field: string; issue: string }[];
+
+  constructor(
+    message: string,
+    status: number,
+    code = "API_ERROR",
+    requestId?: string,
+    details?: { field: string; issue: string }[]
+  ) {
+    super(message);
+    this.name = "ApiClientError";
+    this.status = status;
+    this.code = code;
+    this.requestId = requestId;
+    this.details = details;
+  }
+}
+
+async function tryRefreshAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined" || !API_BASE_URL) return null;
+  const refreshToken = window.sessionStorage.getItem(REFRESH_TOKEN_KEY);
+  if (!refreshToken) return null;
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!res.ok) {
+      clearStoredTokens();
+      return null;
+    }
+    const data = (await res.json()) as {
+      access_token: string;
+      refresh_token?: string;
+    };
+    setStoredTokens(data.access_token, data.refresh_token);
+    return data.access_token;
+  } catch {
+    return null;
+  }
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit & {
+    idempotencyKey?: string;
+    skipAuth?: boolean;
+  } = {}
+): Promise<T> {
+  if (!API_BASE_URL) {
+    throw new ApiClientError(
+      "NEXT_PUBLIC_API_BASE_URL is not configured.",
+      0,
+      "BACKEND_NOT_CONFIGURED"
+    );
+  }
+
+  const { idempotencyKey, skipAuth, headers, ...rest } = options;
+  const token = skipAuth ? null : getStoredAccessToken();
+  const workspaceId = getStoredWorkspaceId();
+
+  const buildHeaders = (bearer: string | null): Record<string, string> => {
+    const h: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(headers as Record<string, string>),
+    };
+    if (bearer) h["Authorization"] = `Bearer ${bearer}`;
+    if (workspaceId) h["X-Workspace-Id"] = workspaceId;
+    if (idempotencyKey) h["Idempotency-Key"] = idempotencyKey;
+    return h;
+  };
+
+  let res = await fetch(`${API_BASE_URL}${path}`, {
+    ...rest,
+    headers: buildHeaders(token),
+  });
+
+  if (res.status === 401 && !skipAuth) {
+    const refreshed = await tryRefreshAccessToken();
+    if (refreshed) {
+      res = await fetch(`${API_BASE_URL}${path}`, {
+        ...rest,
+        headers: buildHeaders(refreshed),
+      });
+    }
+  }
+
+  if (!res.ok) {
+    let parsed: ApiErrorEnvelope | null = null;
+    try {
+      parsed = (await res.json()) as ApiErrorEnvelope;
+    } catch {
+      parsed = null;
+    }
+    if (parsed?.error) {
+      throw new ApiClientError(
+        parsed.error.message,
+        res.status,
+        parsed.error.code,
+        parsed.error.request_id,
+        parsed.error.details
+      );
+    }
+    throw new ApiClientError(
+      `Request failed with status ${res.status}`,
+      res.status
+    );
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}
+
+export function createIdempotencyKey(prefix = "req"): string {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}

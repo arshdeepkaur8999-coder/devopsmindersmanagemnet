@@ -1,39 +1,31 @@
-# DevOpsMinders GrowthOS AI — Frontend (MVP v1.0)
+# DevOpsMinders GrowthOS AI — Multi-Tenant SaaS Frontend (MVP v1.0)
 
-Frontend application for **DevOpsMinders GrowthOS AI**, built with **Next.js (App Router)**, **React**, **TypeScript**, and **Tailwind CSS** following the Revised Light Theme specification.
+Multi-tenant SaaS frontend for **DevOpsMinders GrowthOS AI**, built with **Next.js (App Router)**, **React**, **TypeScript**, and **Tailwind CSS** (Light Theme) and aligned with the **Python FastAPI `/api/v1`** backend specification.
 
-## Brand Colour Tokens (Light Theme)
-- **Lemon Yellow** `#D9EF45` — Primary buttons & active navigation indicator
-- **Light Green** `#BFE6C7` / **Soft Green** `#EEF6EF` — Secondary accents & selected navigation state
-- **Forest Green** `#244735` — Headings, KPI values, button text, and logo mark
-- **Off-white** `#F7F9F5` — Main page background
-- **White** `#FFFFFF` — Sidebar, cards, forms, and modals
-- **Slate** `#617168` / **Muted** `#87958C` / **Border** `#E2EAE2`
+## SaaS & Backend Integration Features
+- **Multi-Tenant Workspaces & Roles**: Workspace switcher in sidebar + role-based permissions (`owner`, `admin`, `editor`, `viewer`) + team member invites (`POST /api/v1/workspaces/{id}/members`).
+- **Authentication**: `/login` and `/register` pages (`POST /api/v1/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout`).
+- **Typed `/api/v1` Client** (`src/lib/api-client.ts`): Bearer token auth, automatic refresh-token rotation, `Idempotency-Key` support, and standard `{ error: { code, message, details, request_id } }` handling.
+- **Demo Mode Fallback**: Works out-of-the-box without a backend; set `NEXT_PUBLIC_API_BASE_URL` in `.env.local` to connect to your live FastAPI server.
 
 ## Routes & Screens
-| Order | Screen | Route |
+| Screen | Route | Backend Endpoints |
 | :--- | :--- | :--- |
-| 1 | Overview | `/dashboard` |
-| 2 | Content Studio | `/content` |
-| 3 | Publishing Calendar | `/calendar` |
-| 4 | Market Research | `/research` |
-| 5 | Leads & CRM | `/leads` |
-| 6 | Analytics | `/analytics` |
-| 7 | Integrations & Brand Settings | `/settings` |
+| Sign In / Register | `/login`, `/register` | `/api/v1/auth/login`, `/auth/register` |
+| Overview | `/dashboard` | `/api/v1/dashboard/summary`, `/priorities`, `/activity` |
+| Content Studio | `/content` | `/api/v1/content/*` (generate, approve, reject, duplicate) |
+| Publishing Calendar | `/calendar` | `/api/v1/calendar/*` (schedule, cancel, publish-now) |
+| Market Research | `/research` | `/api/v1/research/*` (reports, sources, convert) |
+| Leads & CRM | `/leads` | `/api/v1/leads/*` (pipeline, activities, follow-ups) |
+| Analytics | `/analytics` | `/api/v1/analytics/*` (overview, funnel, exports) |
+| Integrations & Settings | `/settings` | `/api/v1/integrations/*`, `/brand-profile`, `/workspaces/*/members` |
 
 ## Running Locally
 
 ```bash
+cp .env.example .env.local
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser (automatically redirects to `/dashboard`).
-
-## Production Build & Lint
-
-```bash
-npm run lint
-npm run build
-npm run start
-```
+Open [http://localhost:3000](http://localhost:3000) in your browser.
