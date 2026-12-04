@@ -106,7 +106,8 @@ export default function PublishingCalendarPage() {
           >
             <option value="all">All platforms</option>
             <option value="linkedin">linkedin</option>
-            <option value="x">x</option>
+            <option value="instagram">instagram</option>
+            <option value="facebook">facebook</option>
             <option value="website">website</option>
           </select>
 

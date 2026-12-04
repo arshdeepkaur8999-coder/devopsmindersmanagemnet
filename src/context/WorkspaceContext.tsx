@@ -6,6 +6,7 @@ import {
   clearStoredTokens,
   createIdempotencyKey,
   getStoredAccessToken,
+  getStoredRefreshToken,
   getStoredWorkspaceId,
   isLiveBackendConfigured,
   setStoredTokens,
@@ -16,12 +17,20 @@ import type {
   AuthUser,
   BrandProfile,
   ContentItem,
+  IntegrationList,
   IntegrationRecord,
   LeadRecord,
   LeadStage,
+  MemberUpdateRequest,
+  MeResponse,
+  PageResponse,
+  RegisterResponse,
+  ReportAccepted,
   ResearchReport,
+  TokenResponse,
   WorkspaceInfo,
   WorkspaceMember,
+  WorkspaceOut,
   WorkspaceRole,
 } from "@/lib/api-types";
 import {
@@ -67,6 +76,7 @@ const INITIAL_ACTIVITY: ActivityItem[] = [
 interface WorkspaceContextValue {
   // Multi-tenant auth & tenancy
   user: AuthUser | null;
+  authReady: boolean;
   workspaces: WorkspaceInfo[];
   activeWorkspace: WorkspaceInfo;
   role: WorkspaceRole;
@@ -81,7 +91,8 @@ interface WorkspaceContextValue {
   logout: () => Promise<void>;
   switchWorkspace: (workspaceId: string) => void;
   createWorkspace: (name: string, timezone: string) => Promise<void>;
-  inviteMember: (name: string, email: string, role: WorkspaceRole) => Promise<void>;
+  inviteMember: (email: string, role: WorkspaceRole) => Promise<void>;
+  updateMember: (membershipId: string, patch: MemberUpdateRequest) => Promise<void>;
 
   // Domain data
   contentItems: ContentItem[];
@@ -120,10 +131,11 @@ interface WorkspaceContextValue {
 
   // Research actions (/api/v1/research)
   createResearchReport: (input: {
+    topic: string;
     market: string;
-    segment: string;
-    query: string;
+    time_window_days?: number;
   }) => Promise<ResearchReport>;
+  markReportReviewed: (reportId: string) => Promise<void>;
   convertFindingToContent: (excerpt: string, publisher: string) => Promise<string>;
   convertFindingToLead: (excerpt: string, publisher: string, market: string) => Promise<string>;
 
@@ -151,7 +163,10 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const backendMode: "live" | "demo" = isLiveBackendConfigured() ? "live" : "demo";
 
-  const [user, setUser] = useState<AuthUser | null>(DEMO_USER);
+  const [user, setUser] = useState<AuthUser | null>(
+    backendMode === "demo" ? DEMO_USER : null
+  );
+  const [authReady, setAuthReady] = useState<boolean>(backendMode === "demo");
   const [workspaces, setWorkspaces] = useState<WorkspaceInfo[]>(DEMO_WORKSPACES);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
     DEMO_WORKSPACES[0].id
@@ -205,41 +220,98 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     ]);
   };
 
+  const hydrateLiveWorkspaceData = async (workspaceId: string) => {
+    if (!isLiveBackendConfigured()) return;
+    setIsRefreshingData(true);
+    try {
+      const [
+        membersRes,
+        contentRes,
+        researchRes,
+        leadsRes,
+        integrationsRes,
+        brandRes,
+      ] = await Promise.allSettled([
+        apiRequest<PageResponse<WorkspaceMember>>(
+          `/workspaces/${workspaceId}/members?limit=50`
+        ),
+        apiRequest<PageResponse<ContentItem>>("/content?limit=50"),
+        apiRequest<PageResponse<ResearchReport>>("/research?limit=50"),
+        apiRequest<PageResponse<LeadRecord>>("/leads?limit=50"),
+        apiRequest<IntegrationList>("/integrations"),
+        apiRequest<BrandProfile>("/brand-profile"),
+      ]);
+
+      if (membersRes.status === "fulfilled") setMembers(membersRes.value.items);
+      if (contentRes.status === "fulfilled") setContentItems(contentRes.value.items);
+      if (researchRes.status === "fulfilled") setResearchReports(researchRes.value.items);
+      if (leadsRes.status === "fulfilled") setLeads(leadsRes.value.items);
+      if (integrationsRes.status === "fulfilled") {
+        setIntegrations(integrationsRes.value.items);
+      }
+      if (brandRes.status === "fulfilled") setBrand(brandRes.value);
+    } finally {
+      setIsRefreshingData(false);
+    }
+  };
+
+  const syncFromMeAndWorkspaces = async () => {
+    const storedWs = getStoredWorkspaceId();
+    const me = await apiRequest<MeResponse>("/auth/me");
+    setUser(me.user);
+
+    const wsPage = await apiRequest<PageResponse<WorkspaceOut>>("/workspaces?limit=50");
+    const roleByWsId = new Map(
+      me.memberships.map((m) => [m.workspace_id, m.role])
+    );
+    const mappedWorkspaces: WorkspaceInfo[] = wsPage.items.map((ws) => ({
+      ...ws,
+      role: roleByWsId.get(ws.id) ?? me.active_membership?.role ?? "viewer",
+    }));
+
+    if (mappedWorkspaces.length > 0) {
+      setWorkspaces(mappedWorkspaces);
+      const nextWsId =
+        (storedWs && mappedWorkspaces.some((w) => w.id === storedWs)
+          ? storedWs
+          : me.active_membership?.workspace_id) || mappedWorkspaces[0].id;
+      setActiveWorkspaceId(nextWsId);
+      setStoredWorkspaceId(nextWsId);
+      await hydrateLiveWorkspaceData(nextWsId);
+    }
+  };
+
   // If NEXT_PUBLIC_API_BASE_URL is configured and token exists, hydrate from FastAPI
   useEffect(() => {
     if (!isLiveBackendConfigured()) return;
     const token = getStoredAccessToken();
-    if (!token) return;
+    if (!token) {
+      const timer = window.setTimeout(() => setAuthReady(true), 0);
+      return () => window.clearTimeout(timer);
+    }
 
     (async () => {
       try {
-        const storedWs = getStoredWorkspaceId();
-        const me = await apiRequest<{ user: AuthUser }>("/auth/me");
-        setUser(me.user);
-        const wsList = await apiRequest<WorkspaceInfo[]>("/workspaces");
-        if (wsList.length > 0) {
-          setWorkspaces(wsList);
-          setActiveWorkspaceId(storedWs || wsList[0].id);
-        }
+        await syncFromMeAndWorkspaces();
       } catch {
-        // Keep demo fallback if backend unreachable
+        clearStoredTokens();
+        setUser(null);
+      } finally {
+        setAuthReady(true);
       }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const login = async (email: string, password: string) => {
     if (isLiveBackendConfigured()) {
-      const res = await apiRequest<{
-        access_token: string;
-        refresh_token: string;
-        user: AuthUser;
-      }>("/auth/login", {
+      const res = await apiRequest<TokenResponse>("/auth/login", {
         method: "POST",
         skipAuth: true,
         body: JSON.stringify({ email, password }),
       });
       setStoredTokens(res.access_token, res.refresh_token);
-      setUser(res.user);
+      await syncFromMeAndWorkspaces();
     } else {
       setUser({
         id: "usr-001",
@@ -258,12 +330,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     workspaceName: string
   ) => {
     if (isLiveBackendConfigured()) {
-      const res = await apiRequest<{
-        access_token: string;
-        refresh_token: string;
-        user: AuthUser;
-        workspace: WorkspaceInfo;
-      }>("/auth/register", {
+      await apiRequest<RegisterResponse>("/auth/register", {
         method: "POST",
         skipAuth: true,
         body: JSON.stringify({
@@ -273,11 +340,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           workspace_name: workspaceName,
         }),
       });
-      setStoredTokens(res.access_token, res.refresh_token);
-      setUser(res.user);
-      setWorkspaces([res.workspace]);
-      setActiveWorkspaceId(res.workspace.id);
-      setStoredWorkspaceId(res.workspace.id);
+      await login(email, password);
     } else {
       const newWs: WorkspaceInfo = {
         id: `ws-${Date.now()}`,
@@ -296,10 +359,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     if (isLiveBackendConfigured()) {
-      try {
-        await apiRequest("/auth/logout", { method: "POST" });
-      } catch {
-        // Ignore network errors on logout
+      const refreshToken = getStoredRefreshToken();
+      if (refreshToken) {
+        try {
+          await apiRequest("/auth/logout", {
+            method: "POST",
+            body: JSON.stringify({ refresh_token: refreshToken }),
+          });
+        } catch {
+          // Ignore network errors on logout
+        }
       }
       clearStoredTokens();
     }
@@ -317,6 +386,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       company_name: target.name,
       timezone: target.timezone,
     }));
+    if (isLiveBackendConfigured()) {
+      void hydrateLiveWorkspaceData(workspaceId);
+    }
     logActivity(`Switched workspace to ${target.name} (${target.role})`, "settings");
   };
 
@@ -341,29 +413,60 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     logActivity(`Created new workspace "${name}"`, "settings");
   };
 
-  const inviteMember = async (
-    name: string,
-    email: string,
-    memberRole: WorkspaceRole
+  const inviteMember = async (email: string, memberRole: WorkspaceRole) => {
+    if (isLiveBackendConfigured()) {
+      const created = await apiRequest<WorkspaceMember>(
+        `/workspaces/${activeWorkspace.id}/members`,
+        {
+          method: "POST",
+          body: JSON.stringify({ email, role: memberRole }),
+        }
+      );
+      setMembers((prev) => [...prev, created]);
+    } else {
+      setMembers((prev) => [
+        ...prev,
+        {
+          id: `mem-${Date.now()}`,
+          user_id: `usr-${Date.now()}`,
+          email,
+          role: memberRole,
+          status: "invited",
+        },
+      ]);
+    }
+    logActivity(`Invited ${email} as ${memberRole}`, "settings");
+  };
+
+  const updateMember = async (
+    membershipId: string,
+    patch: MemberUpdateRequest
   ) => {
     if (isLiveBackendConfigured()) {
-      await apiRequest(`/workspaces/${activeWorkspace.id}/members`, {
-        method: "POST",
-        body: JSON.stringify({ name, email, role: memberRole }),
-      });
+      const updated = await apiRequest<WorkspaceMember>(
+        `/workspaces/${activeWorkspace.id}/members/${membershipId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        }
+      );
+      setMembers((prev) =>
+        prev.map((m) => (m.id === membershipId ? updated : m))
+      );
+    } else {
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === membershipId
+            ? {
+                ...m,
+                role: patch.role ?? m.role,
+                status: patch.status ?? m.status,
+              }
+            : m
+        )
+      );
     }
-    setMembers((prev) => [
-      ...prev,
-      {
-        id: `mem-${Date.now()}`,
-        user_id: `usr-${Date.now()}`,
-        name,
-        email,
-        role: memberRole,
-        status: "invited",
-      },
-    ]);
-    logActivity(`Invited ${email} as ${memberRole}`, "settings");
+    logActivity(`Updated member ${membershipId}`, "settings");
   };
 
   // Analytics derived live from Integrations (never fake zeroes)
@@ -371,7 +474,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     INITIAL_ANALYTICS_PROVIDERS.map((prov) => {
       const map: Record<string, IntegrationRecord["provider"]> = {
         "prov-linkedin": "linkedin",
-        "prov-x": "x",
+        "prov-instagram": "instagram",
         "prov-ga4": "ga4",
         "prov-hubspot": "hubspot",
       };
@@ -390,9 +493,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       return {
         ...prov,
         connected: true,
-        impressions: prov.impressions ?? (prov.id === "prov-x" ? 6240 : 4120),
-        enquiries: prov.enquiries ?? (prov.id === "prov-x" ? 5 : 11),
-        conversion_rate: prov.conversion_rate ?? (prov.id === "prov-x" ? "2.1%" : "4.6%"),
+        impressions: prov.impressions ?? (prov.id === "prov-instagram" ? 6240 : 4120),
+        enquiries: prov.enquiries ?? (prov.id === "prov-instagram" ? 5 : 11),
+        conversion_rate: prov.conversion_rate ?? (prov.id === "prov-instagram" ? "2.1%" : "4.6%"),
         last_synced: "Just now",
       };
     });
@@ -560,9 +663,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const found = contentItems.find((c) => c.id === id);
     if (!found) return;
     if (isLiveBackendConfigured()) {
-      await apiRequest(`/calendar/items/${id}/schedule`, {
-        method: "PATCH",
-        body: JSON.stringify({ scheduled_at: scheduledAt }),
+      await apiRequest("/calendar/schedule", {
+        method: "POST",
+        body: JSON.stringify({ content_id: id, scheduled_at: scheduledAt }),
       });
     }
     updateContentItem(id, {
@@ -604,30 +707,37 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createResearchReport = async (input: {
+    topic: string;
     market: string;
-    segment: string;
-    query: string;
+    time_window_days?: number;
   }): Promise<ResearchReport> => {
     if (isLiveBackendConfigured()) {
-      const created = await apiRequest<ResearchReport>("/research", {
+      const accepted = await apiRequest<ReportAccepted>("/research", {
         method: "POST",
         idempotencyKey: createIdempotencyKey("res"),
-        body: JSON.stringify(input),
+        body: JSON.stringify({
+          topic: input.topic,
+          market: input.market,
+          time_window_days: input.time_window_days ?? 90,
+        }),
       });
-      setResearchReports((prev) => [created, ...prev]);
-      logActivity(`Created research report "${created.market}"`, "research");
-      return created;
+      const fetched = await apiRequest<ResearchReport>(
+        `/research/${accepted.id}`
+      );
+      setResearchReports((prev) => [fetched, ...prev]);
+      logActivity(`Created research report "${fetched.topic}"`, "research");
+      return fetched;
     }
 
     const report: ResearchReport = {
       id: `res-${Date.now()}`,
       workspace_id: activeWorkspace.id,
-      query: input.query,
+      topic: input.topic,
       market: input.market,
-      segment: input.segment,
+      time_window_days: input.time_window_days ?? 90,
       status: "completed",
       created_at: "Just now",
-      summary: `Saved research brief for "${input.query}". Sourced facts and AI recommendations are separated below.`,
+      summary: `Saved research brief for "${input.topic}". Sourced facts and AI recommendations are separated below.`,
       sources: [
         {
           id: `ev-${Date.now()}`,
@@ -637,7 +747,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           publisher: "McKinsey Insights",
           source_url: "https://www.mckinsey.com/capabilities/quantumblack/our-insights",
           retrieved_at: "2026-12-03",
-          evidence_type: "high",
+          evidence_type: "report",
         },
       ],
       ai_recommendations: [
@@ -646,8 +756,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       ],
     };
     setResearchReports((prev) => [report, ...prev]);
-    logActivity(`Saved research report "${report.market}"`, "research");
+    logActivity(`Saved research report "${report.topic}"`, "research");
     return report;
+  };
+
+  const markReportReviewed = async (reportId: string) => {
+    if (isLiveBackendConfigured()) {
+      await apiRequest(`/research/${reportId}/mark-reviewed`, {
+        method: "POST",
+      });
+    }
+    setResearchReports((prev) =>
+      prev.map((r) =>
+        r.id === reportId ? { ...r, reviewed_at: new Date().toISOString() } : r
+      )
+    );
+    logActivity(`Marked research report ${reportId} reviewed`, "research");
   };
 
   const convertFindingToContent = async (
@@ -833,7 +957,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const syncAnalytics = async () => {
     if (isLiveBackendConfigured()) {
-      await apiRequest("/analytics/sync", { method: "POST" });
+      await hydrateLiveWorkspaceData(activeWorkspace.id);
     }
     logActivity("Synced analytics snapshots for connected providers", "settings");
   };
@@ -874,7 +998,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     setIntegrations((prev) =>
       prev.map((i) =>
         i.id === id
-          ? { ...i, status: "not_connected", account_label: null }
+          ? { ...i, status: "disconnected", account_label: null }
           : i
       )
     );
@@ -892,17 +1016,25 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     setWorkspaces((prev) =>
       prev.map((w) =>
         w.id === activeWorkspace.id
-          ? { ...w, name: nextBrand.company_name, timezone: nextBrand.timezone }
+          ? {
+              ...w,
+              name: nextBrand.company_name || w.name,
+              timezone: nextBrand.timezone || w.timezone,
+            }
           : w
       )
     );
-    logActivity(`Updated Brand Profile (${nextBrand.company_name})`, "settings");
+    logActivity(
+      `Updated Brand Profile (${nextBrand.company_name || activeWorkspace.name})`,
+      "settings"
+    );
   };
 
   return (
     <WorkspaceContext.Provider
       value={{
         user,
+        authReady,
         workspaces,
         activeWorkspace,
         role,
@@ -917,6 +1049,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         switchWorkspace,
         createWorkspace,
         inviteMember,
+        updateMember,
         contentItems,
         researchReports,
         leads,
@@ -937,6 +1070,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         cancelSchedule,
         publishNow,
         createResearchReport,
+        markReportReviewed,
         convertFindingToContent,
         convertFindingToLead,
         createLead,

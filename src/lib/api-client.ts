@@ -14,6 +14,11 @@ export function getStoredAccessToken(): string | null {
   return window.sessionStorage.getItem(ACCESS_TOKEN_KEY);
 }
 
+export function getStoredRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.sessionStorage.getItem(REFRESH_TOKEN_KEY);
+}
+
 export function setStoredTokens(accessToken: string, refreshToken?: string) {
   if (typeof window === "undefined") return;
   window.sessionStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
@@ -63,7 +68,7 @@ export class ApiClientError extends Error {
 
 async function tryRefreshAccessToken(): Promise<string | null> {
   if (typeof window === "undefined" || !API_BASE_URL) return null;
-  const refreshToken = window.sessionStorage.getItem(REFRESH_TOKEN_KEY);
+  const refreshToken = getStoredRefreshToken();
   if (!refreshToken) return null;
 
   try {
@@ -112,7 +117,7 @@ export async function apiRequest<T>(
       ...(headers as Record<string, string>),
     };
     if (bearer) h["Authorization"] = `Bearer ${bearer}`;
-    if (workspaceId) h["X-Workspace-Id"] = workspaceId;
+    if (workspaceId) h["x-workspace-id"] = workspaceId;
     if (idempotencyKey) h["Idempotency-Key"] = idempotencyKey;
     return h;
   };
@@ -146,6 +151,22 @@ export async function apiRequest<T>(
         parsed.error.code,
         parsed.error.request_id,
         parsed.error.details
+      );
+    }
+    if (typeof parsed?.detail === "string") {
+      throw new ApiClientError(parsed.detail, res.status, "HTTP_ERROR");
+    }
+    if (Array.isArray(parsed?.detail) && parsed.detail.length > 0) {
+      const details = parsed.detail.map((item) => ({
+        field: item.loc.join("."),
+        issue: item.msg,
+      }));
+      throw new ApiClientError(
+        details.map((d) => `${d.field}: ${d.issue}`).join("; "),
+        res.status,
+        "VALIDATION_ERROR",
+        undefined,
+        details
       );
     }
     throw new ApiClientError(

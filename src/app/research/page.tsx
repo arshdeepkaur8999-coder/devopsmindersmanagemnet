@@ -39,8 +39,8 @@ export default function MarketResearchPage() {
     researchReports[0]?.id ?? ""
   );
   const [market, setMarket] = useState("");
-  const [segment, setSegment] = useState("");
-  const [query, setQuery] = useState("");
+  const [timeWindowDays, setTimeWindowDays] = useState(90);
+  const [topic, setTopic] = useState("");
 
   const [isResearching, setIsResearching] = useState(false);
   const [researchStep, setResearchStep] = useState(0);
@@ -73,16 +73,16 @@ export default function MarketResearchPage() {
     timersRef.current.push(t1, t2);
 
     const created = await createResearchReport({
+      topic: topic.trim(),
       market: market.trim(),
-      segment: segment.trim(),
-      query: query.trim(),
+      time_window_days: timeWindowDays,
     });
 
     const t3 = window.setTimeout(() => {
       setSelectedId(created.id);
       setMarket("");
-      setSegment("");
-      setQuery("");
+      setTimeWindowDays(90);
+      setTopic("");
       setIsResearching(false);
       setToast(`Saved research report for "${created.market}".`);
     }, 1350);
@@ -141,24 +141,27 @@ export default function MarketResearchPage() {
                   onChange={(e) => setMarket(e.target.value)}
                   className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
                 />
-                <input
-                  aria-label="Segment"
-                  type="text"
-                  required
+                <select
+                  aria-label="Time window"
                   disabled={isResearching}
-                  placeholder="Segment (e.g. Conversational AI)"
-                  value={segment}
-                  onChange={(e) => setSegment(e.target.value)}
+                  value={timeWindowDays}
+                  onChange={(e) => setTimeWindowDays(Number(e.target.value))}
                   className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
-                />
+                >
+                  <option value={30}>Last 30 days</option>
+                  <option value={90}>Last 90 days</option>
+                  <option value={180}>Last 180 days</option>
+                  <option value={365}>Last 365 days</option>
+                </select>
                 <textarea
-                  aria-label="Research question"
+                  aria-label="Research topic"
                   rows={3}
                   required
+                  minLength={5}
                   disabled={isResearching}
-                  placeholder="Research question..."
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Research topic (min 5 characters)..."
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
                   className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest"
                 />
                 <Button
@@ -190,7 +193,7 @@ export default function MarketResearchPage() {
                 }`}
               >
                 <p className="text-sm font-semibold text-forest line-clamp-1">
-                  {b.query}
+                  {b.topic}
                 </p>
                 <p className="text-xs text-muted-copy mt-0.5">
                   {b.market} · {b.created_at}
@@ -267,7 +270,12 @@ export default function MarketResearchPage() {
                       <div className="flex items-center justify-between gap-2">
                         <StatusBadge
                           label={`evidence: ${ev.evidence_type}`}
-                          tone={ev.evidence_type === "high" ? "success" : "warning"}
+                          tone={
+                            ev.evidence_type === "report" ||
+                            ev.evidence_type === "statistic"
+                              ? "success"
+                              : "warning"
+                          }
                         />
                         <span className="text-xs text-muted-copy">
                           Retrieved {ev.retrieved_at}

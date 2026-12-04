@@ -27,6 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const {
     user,
+    authReady,
     workspaces,
     activeWorkspace,
     role,
@@ -63,12 +64,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [pathname]);
 
-  // Auth routes render without the workspace sidebar/header
-  if (
+  const isAuthRoute =
     pathname === "/login" ||
     pathname === "/register" ||
-    pathname === "/forgot-password"
-  ) {
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname === "/verify-email";
+
+  useEffect(() => {
+    if (!isAuthRoute && backendMode === "live" && authReady && !user) {
+      router.replace("/login");
+    }
+  }, [isAuthRoute, backendMode, authReady, user, router]);
+
+  // Auth routes render without the workspace sidebar/header
+  if (isAuthRoute) {
     return <>{children}</>;
   }
 

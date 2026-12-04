@@ -41,7 +41,7 @@ export default function AnalyticsPage() {
         ["Provider", "Status", "Impressions", "Enquiries", "Conversion"],
         ...analyticsProviders.map((p) => [
           p.provider,
-          p.connected ? "connected" : "not_connected",
+          p.connected ? "connected" : "disconnected",
           p.connected && p.impressions != null
             ? String(Math.round(p.impressions * mult))
             : "Not available",
@@ -181,7 +181,7 @@ export default function AnalyticsPage() {
                   </td>
                   <td className="py-3.5 px-5">
                     <StatusBadge
-                      label={p.connected ? "connected" : "not_connected"}
+                      label={p.connected ? "connected" : "disconnected"}
                       tone={p.connected ? "success" : "neutral"}
                     />
                   </td>

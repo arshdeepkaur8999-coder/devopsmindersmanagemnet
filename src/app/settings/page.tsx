@@ -26,6 +26,7 @@ export default function SettingsPage() {
     disconnectIntegration,
     updateBrandProfile,
     inviteMember,
+    updateMember,
   } = useWorkspace();
 
   const [tab, setTab] = useState<"connections" | "brand" | "members" | "plan">(
@@ -38,7 +39,6 @@ export default function SettingsPage() {
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [isSavingBrand, setIsSavingBrand] = useState(false);
 
-  const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>("editor");
   const [isInviting, setIsInviting] = useState(false);
@@ -79,11 +79,10 @@ export default function SettingsPage() {
 
   const handleInviteMember = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inviteName.trim() || !inviteEmail.trim() || isInviting) return;
+    if (!inviteEmail.trim() || isInviting) return;
     setIsInviting(true);
     window.setTimeout(async () => {
-      await inviteMember(inviteName.trim(), inviteEmail.trim(), inviteRole);
-      setInviteName("");
+      await inviteMember(inviteEmail.trim(), inviteRole);
       setInviteEmail("");
       setIsInviting(false);
       setToast("Workspace member invitation sent.");
@@ -232,7 +231,7 @@ export default function SettingsPage() {
                   type="text"
                   required
                   disabled={!canManageSettings}
-                  value={brandForm.company_name}
+                  value={brandForm.company_name ?? activeWorkspace.name}
                   onChange={(e) =>
                     setBrandForm({ ...brandForm, company_name: e.target.value })
                   }
@@ -246,7 +245,7 @@ export default function SettingsPage() {
                 <select
                   id="bp-tz"
                   disabled={!canManageSettings}
-                  value={brandForm.timezone}
+                  value={brandForm.timezone ?? activeWorkspace.timezone}
                   onChange={(e) =>
                     setBrandForm({ ...brandForm, timezone: e.target.value })
                   }
@@ -262,15 +261,21 @@ export default function SettingsPage() {
 
             <div>
               <label htmlFor="bp-services" className="block text-xs font-medium text-forest mb-1">
-                Flagship AI solutions
+                Flagship AI solutions (comma-separated)
               </label>
               <input
                 id="bp-services"
                 type="text"
                 disabled={!canManageSettings}
-                value={brandForm.services}
+                value={brandForm.services.join(", ")}
                 onChange={(e) =>
-                  setBrandForm({ ...brandForm, services: e.target.value })
+                  setBrandForm({
+                    ...brandForm,
+                    services: e.target.value
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
                 }
                 className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
               />
@@ -348,16 +353,49 @@ export default function SettingsPage() {
                 >
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-forest truncate">
-                      {m.name}
+                      {m.name || m.email}
                     </div>
                     <div className="text-xs text-muted-copy truncate">
                       {m.email}
                     </div>
                   </div>
-                  <StatusBadge
-                    label={`${m.role} · ${m.status}`}
-                    tone={m.status === "active" ? "success" : "warning"}
-                  />
+                  <div className="flex items-center gap-2 shrink-0">
+                    {canManageSettings && m.role !== "owner" ? (
+                      <>
+                        <select
+                          aria-label={`Role for ${m.email}`}
+                          value={m.role}
+                          onChange={(e) =>
+                            void updateMember(m.id, {
+                              role: e.target.value as WorkspaceRole,
+                            })
+                          }
+                          className="min-h-[32px] px-2 rounded-[8px] border border-border-subtle text-xs text-forest bg-surface"
+                        >
+                          <option value="admin">admin</option>
+                          <option value="editor">editor</option>
+                          <option value="viewer">viewer</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void updateMember(m.id, {
+                              status:
+                                m.status === "active" ? "suspended" : "active",
+                            })
+                          }
+                          className="text-xs px-2.5 py-1 rounded-[8px] border border-border-subtle text-forest hover:bg-offwhite cursor-pointer"
+                        >
+                          {m.status === "active" ? "Suspend" : "Activate"}
+                        </button>
+                      </>
+                    ) : (
+                      <StatusBadge
+                        label={`${m.role} · ${m.status}`}
+                        tone={m.status === "active" ? "success" : "warning"}
+                      />
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -369,14 +407,6 @@ export default function SettingsPage() {
                 Invite team member
               </h2>
               <form onSubmit={handleInviteMember} className="space-y-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="Full name"
-                  value={inviteName}
-                  onChange={(e) => setInviteName(e.target.value)}
-                  className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
-                />
                 <input
                   type="email"
                   required

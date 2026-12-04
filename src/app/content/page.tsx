@@ -587,7 +587,6 @@ export default function ContentStudioPage() {
                   <option value="instagram">instagram</option>
                   <option value="facebook">facebook</option>
                   <option value="website">website</option>
-                  <option value="x">x</option>
                 </select>
               </div>
               <div>

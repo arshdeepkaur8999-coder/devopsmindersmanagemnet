@@ -133,8 +133,8 @@ export default function RegisterPage() {
               id="reg-pass"
               type="password"
               required
-              minLength={8}
-              placeholder="Minimum 8 characters"
+              minLength={10}
+              placeholder="Minimum 10 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy"
