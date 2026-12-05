@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { AuthLayout } from "@/components/auth/AuthLayout";
+import { Button, ToastBanner } from "@/components/ui/Primitives";
 import { apiRequest, isLiveBackendConfigured } from "@/lib/api-client";
-import { Button, Card, ToastBanner } from "@/components/ui/Primitives";
 
 export default function VerifyEmailPage() {
   const [token, setToken] = useState("");
@@ -51,76 +51,60 @@ export default function VerifyEmailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-offwhite flex items-center justify-center p-4">
-      <Card className="w-full max-w-md p-6 sm:p-8 space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-[12px] bg-white border border-border-subtle p-1 flex items-center justify-center shrink-0">
-            <Image
-              src="/devopsminders-logo.jpg"
-              alt="DevOpsMinders logo"
-              width={36}
-              height={36}
-              className="w-full h-full object-contain rounded-[8px]"
-              priority
-            />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-forest">Verify your email</h1>
-            <p className="text-xs text-slate-copy">
-              POST /api/v1/auth/verify-email
-            </p>
-          </div>
-        </div>
-
-        <ToastBanner
-          message={message}
-          tone="success"
-          onDismiss={() => setMessage(null)}
-        />
-        <ToastBanner
-          message={error}
-          tone="error"
-          onDismiss={() => setError(null)}
-        />
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="verify-token"
-              className="block text-sm font-medium text-forest mb-1"
-            >
-              Verification token
-            </label>
-            <input
-              id="verify-token"
-              type="text"
-              required
-              placeholder="Paste verification token"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy"
-            />
-          </div>
-
-          <Button
-            type="submit"
-            className="w-full"
-            loading={loading}
-            loadingText="Verifying..."
-          >
-            Verify email
-          </Button>
-        </form>
-
-        <div className="pt-4 border-t border-border-subtle flex items-center justify-between text-xs text-slate-copy">
+    <AuthLayout
+      title="Verify your email"
+      subtitle="Confirm your email address to activate all workspace permissions."
+      footer={
+        <div className="flex items-center justify-between text-xs text-slate-copy">
+          <span>Already verified?</span>
           <Link
             href="/login"
-            className="font-semibold text-forest underline underline-offset-2"
+            className="font-semibold text-forest hover:underline underline-offset-2"
           >
             Continue to sign in
           </Link>
         </div>
-      </Card>
-    </div>
+      }
+    >
+      <ToastBanner
+        message={message}
+        tone="success"
+        onDismiss={() => setMessage(null)}
+      />
+      <ToastBanner
+        message={error}
+        tone="error"
+        onDismiss={() => setError(null)}
+      />
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label
+            htmlFor="verify-token"
+            className="block text-sm font-medium text-forest mb-1.5"
+          >
+            Verification code
+          </label>
+          <input
+            id="verify-token"
+            type="text"
+            required
+            placeholder="Paste verification code from your email"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            className="w-full min-h-[44px] px-3.5 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy focus:border-forest"
+          />
+        </div>
+
+        <Button
+          type="submit"
+          className="w-full min-h-[44px]"
+          loading={loading}
+          loadingText="Verifying..."
+        >
+          Verify email
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }

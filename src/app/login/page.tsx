@@ -1,17 +1,19 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, ToastBanner } from "@/components/ui/Primitives";
+import { Eye, EyeOff } from "lucide-react";
+import { AuthLayout } from "@/components/auth/AuthLayout";
+import { Button, ToastBanner } from "@/components/ui/Primitives";
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, backendMode } = useWorkspace();
+  const { login } = useWorkspace();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,98 +31,97 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-offwhite flex items-center justify-center p-4">
-      <Card className="w-full max-w-md p-6 sm:p-8 space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-[12px] bg-white border border-border-subtle p-1 flex items-center justify-center shrink-0">
-            <Image
-              src="/devopsminders-logo.jpg"
-              alt="DevOpsMinders logo"
-              width={36}
-              height={36}
-              className="w-full h-full object-contain rounded-[8px]"
-              priority
-            />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-forest">
-              Sign in to GrowthOS AI
-            </h1>
-            <p className="text-xs text-slate-copy">
-              Multi-tenant AI growth workspace ·{" "}
-              {backendMode === "live" ? "FastAPI Connected" : "Demo Mode"}
-            </p>
-          </div>
-        </div>
-
-        <ToastBanner
-          message={error}
-          tone="error"
-          onDismiss={() => setError(null)}
-        />
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="login-email"
-              className="block text-sm font-medium text-forest mb-1"
-            >
-              Work email
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              required
-              placeholder="you@company.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="login-password"
-              className="block text-sm font-medium text-forest mb-1"
-            >
-              Password
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              required
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy"
-            />
-          </div>
-
-          <Button
-            type="submit"
-            className="w-full"
-            loading={loading}
-            loadingText="Signing in..."
-          >
-            Sign in
-          </Button>
-        </form>
-
-        <div className="pt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs text-slate-copy">
-          <Link
-            href="/forgot-password"
-            className="text-slate-copy hover:text-forest underline underline-offset-2"
-          >
-            Forgot password?
-          </Link>
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Sign in to access your team's GrowthOS AI workspace."
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-copy">
+          <span>New to GrowthOS AI?</span>
           <Link
             href="/register"
-            className="font-semibold text-forest underline underline-offset-2"
+            className="font-semibold text-forest hover:underline underline-offset-2"
           >
             Create workspace account
           </Link>
         </div>
-      </Card>
-    </div>
+      }
+    >
+      <ToastBanner
+        message={error}
+        tone="error"
+        onDismiss={() => setError(null)}
+      />
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label
+            htmlFor="login-email"
+            className="block text-sm font-medium text-forest mb-1.5"
+          >
+            Work email
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="you@company.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full min-h-[44px] px-3.5 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy focus:border-forest"
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label
+              htmlFor="login-password"
+              className="block text-sm font-medium text-forest"
+            >
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-slate-copy hover:text-forest hover:underline underline-offset-2"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full min-h-[44px] pl-3.5 pr-10 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy focus:border-forest"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-copy hover:text-forest cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        <Button
+          type="submit"
+          className="w-full min-h-[44px]"
+          loading={loading}
+          loadingText="Signing in..."
+        >
+          Sign in
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }

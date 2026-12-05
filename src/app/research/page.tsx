@@ -285,15 +285,21 @@ export default function MarketResearchPage() {
                         {ev.excerpt}
                       </p>
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <a
-                          href={ev.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2"
-                        >
-                          {ev.publisher} — {ev.title}
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
+                        {/^https?:\/\//i.test(ev.source_url) ? (
+                          <a
+                            href={ev.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2"
+                          >
+                            {ev.publisher} — {ev.title}
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : (
+                          <span className="text-xs font-medium text-slate-copy">
+                            {ev.publisher} — {ev.title}
+                          </span>
+                        )}
                         {canEdit && (
                           <div className="flex flex-wrap gap-2">
                             <Button

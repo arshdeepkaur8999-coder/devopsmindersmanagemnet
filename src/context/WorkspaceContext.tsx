@@ -13,10 +13,12 @@ import {
   setStoredWorkspaceId,
 } from "@/lib/api-client";
 import type {
+  ActivityItem as BackendActivityItem,
   AnalyticsProviderSummary,
   AuthUser,
   BrandProfile,
   ContentItem,
+  DashboardSummary,
   IntegrationList,
   IntegrationRecord,
   LeadRecord,
@@ -33,17 +35,6 @@ import type {
   WorkspaceOut,
   WorkspaceRole,
 } from "@/lib/api-types";
-import {
-  DEMO_MEMBERS,
-  DEMO_USER,
-  DEMO_WORKSPACES,
-  INITIAL_ANALYTICS_PROVIDERS,
-  INITIAL_BRAND_PROFILE,
-  INITIAL_CONTENT_ITEMS,
-  INITIAL_INTEGRATIONS,
-  INITIAL_LEADS,
-  INITIAL_RESEARCH_REPORTS,
-} from "@/lib/mock-data";
 
 export interface ActivityItem {
   id: string;
@@ -51,27 +42,6 @@ export interface ActivityItem {
   meta: string;
   type: "content" | "research" | "lead" | "calendar" | "settings";
 }
-
-const INITIAL_ACTIVITY: ActivityItem[] = [
-  {
-    id: "act-1",
-    text: 'Approved LinkedIn post "Cutting Knowledge Lookup Time with AI-Powered Search"',
-    meta: "Arshdeep Kaur · Dec 1, 2026 · 05:20 PM IST",
-    type: "content",
-  },
-  {
-    id: "act-2",
-    text: "Saved Market Research Report #301 on AI Automation & Agent Adoption",
-    meta: "Haman Thapa · Dec 2, 2026 · 08:50 AM IST",
-    type: "research",
-  },
-  {
-    id: "act-3",
-    text: "Moved Sonia Patel (DocuFlow Labs) to Proposal stage",
-    meta: "Arshdeep Kaur · Nov 30, 2026 · 02:10 PM IST",
-    type: "lead",
-  },
-];
 
 interface WorkspaceContextValue {
   // Multi-tenant auth & tenancy
@@ -102,6 +72,7 @@ interface WorkspaceContextValue {
   integrations: IntegrationRecord[];
   brand: BrandProfile;
   activity: ActivityItem[];
+  dashboardSummary: DashboardSummary | null;
   isRefreshingData: boolean;
 
   // Content & Calendar actions (/api/v1/content & /api/v1/calendar)
@@ -158,37 +129,49 @@ interface WorkspaceContextValue {
   updateBrandProfile: (brand: BrandProfile) => Promise<void>;
 }
 
+const EMPTY_LIVE_WORKSPACE: WorkspaceInfo = {
+  id: "",
+  name: "Workspace",
+  slug: "",
+  timezone: "UTC",
+  plan: "free",
+  role: "viewer",
+};
+
+const EMPTY_LIVE_BRAND: BrandProfile = {
+  website: "",
+  services: [],
+  audience: "",
+  tone: "",
+  default_cta: "",
+};
+
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const backendMode: "live" | "demo" = isLiveBackendConfigured() ? "live" : "demo";
+  const backendMode: "live" | "demo" = "live";
 
-  const [user, setUser] = useState<AuthUser | null>(
-    backendMode === "demo" ? DEMO_USER : null
-  );
-  const [authReady, setAuthReady] = useState<boolean>(backendMode === "demo");
-  const [workspaces, setWorkspaces] = useState<WorkspaceInfo[]>(DEMO_WORKSPACES);
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
-    DEMO_WORKSPACES[0].id
-  );
-  const [members, setMembers] = useState<WorkspaceMember[]>(DEMO_MEMBERS);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [workspaces, setWorkspaces] = useState<WorkspaceInfo[]>([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
 
-  const [contentItems, setContentItems] = useState<ContentItem[]>(
-    INITIAL_CONTENT_ITEMS
-  );
-  const [researchReports, setResearchReports] = useState<ResearchReport[]>(
-    INITIAL_RESEARCH_REPORTS
-  );
-  const [leads, setLeads] = useState<LeadRecord[]>(INITIAL_LEADS);
-  const [integrations, setIntegrations] =
-    useState<IntegrationRecord[]>(INITIAL_INTEGRATIONS);
-  const [brand, setBrand] = useState<BrandProfile>(INITIAL_BRAND_PROFILE);
-  const [activity, setActivity] = useState<ActivityItem[]>(INITIAL_ACTIVITY);
+  const [contentItems, setContentItems] = useState<ContentItem[]>([]);
+  const [researchReports, setResearchReports] = useState<ResearchReport[]>([]);
+  const [leads, setLeads] = useState<LeadRecord[]>([]);
+  const [integrations, setIntegrations] = useState<IntegrationRecord[]>([]);
+  const [brand, setBrand] = useState<BrandProfile>(EMPTY_LIVE_BRAND);
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [dashboardSummary, setDashboardSummary] =
+    useState<DashboardSummary | null>(null);
   const [isRefreshingData, setIsRefreshingData] = useState(false);
   const refreshTimerRef = useRef<number | null>(null);
 
   const activeWorkspace =
-    workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
+    workspaces.find((w) => w.id === activeWorkspaceId) ??
+    workspaces[0] ??
+    EMPTY_LIVE_WORKSPACE;
   const role: WorkspaceRole = activeWorkspace.role;
 
   // Role-based permission gates aligned with FastAPI spec Section 6
@@ -231,6 +214,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         leadsRes,
         integrationsRes,
         brandRes,
+        summaryRes,
+        activityRes,
       ] = await Promise.allSettled([
         apiRequest<PageResponse<WorkspaceMember>>(
           `/workspaces/${workspaceId}/members?limit=50`
@@ -240,6 +225,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         apiRequest<PageResponse<LeadRecord>>("/leads?limit=50"),
         apiRequest<IntegrationList>("/integrations"),
         apiRequest<BrandProfile>("/brand-profile"),
+        apiRequest<DashboardSummary>("/dashboard/summary"),
+        apiRequest<PageResponse<BackendActivityItem>>("/dashboard/activity?limit=20"),
       ]);
 
       if (membersRes.status === "fulfilled") setMembers(membersRes.value.items);
@@ -250,6 +237,23 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         setIntegrations(integrationsRes.value.items);
       }
       if (brandRes.status === "fulfilled") setBrand(brandRes.value);
+      if (summaryRes.status === "fulfilled") setDashboardSummary(summaryRes.value);
+      if (activityRes.status === "fulfilled") {
+        setActivity(
+          activityRes.value.items.map((a) => ({
+            id: a.id,
+            text: a.summary || `${a.action} (${a.entity_type})`,
+            meta: `${a.actor_name ?? "Member"} · ${a.created_at}`,
+            type:
+              a.entity_type === "lead" ||
+              a.entity_type === "research" ||
+              a.entity_type === "content" ||
+              a.entity_type === "calendar"
+                ? a.entity_type
+                : "settings",
+          }))
+        );
+      }
     } finally {
       setIsRefreshingData(false);
     }
@@ -262,7 +266,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
     const wsPage = await apiRequest<PageResponse<WorkspaceOut>>("/workspaces?limit=50");
     const roleByWsId = new Map(
-      me.memberships.map((m) => [m.workspace_id, m.role])
+      me.memberships.map((m) => [m.workspace?.id ?? m.workspace_id ?? "", m.role])
     );
     const mappedWorkspaces: WorkspaceInfo[] = wsPage.items.map((ws) => ({
       ...ws,
@@ -271,10 +275,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
     if (mappedWorkspaces.length > 0) {
       setWorkspaces(mappedWorkspaces);
+      const activeMembershipWsId =
+        me.active_membership?.workspace?.id ?? me.active_membership?.workspace_id;
       const nextWsId =
         (storedWs && mappedWorkspaces.some((w) => w.id === storedWs)
           ? storedWs
-          : me.active_membership?.workspace_id) || mappedWorkspaces[0].id;
+          : activeMembershipWsId) || mappedWorkspaces[0].id;
       setActiveWorkspaceId(nextWsId);
       setStoredWorkspaceId(nextWsId);
       await hydrateLiveWorkspaceData(nextWsId);
@@ -371,6 +377,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         }
       }
       clearStoredTokens();
+      setWorkspaces([]);
+      setActiveWorkspaceId("");
+      setMembers([]);
+      setContentItems([]);
+      setResearchReports([]);
+      setLeads([]);
+      setIntegrations([]);
+      setBrand(EMPTY_LIVE_BRAND);
+      setActivity([]);
+      setDashboardSummary(null);
     }
     setUser(null);
   };
@@ -469,36 +485,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     logActivity(`Updated member ${membershipId}`, "settings");
   };
 
-  // Analytics derived live from Integrations (never fake zeroes)
-  const analyticsProviders: AnalyticsProviderSummary[] =
-    INITIAL_ANALYTICS_PROVIDERS.map((prov) => {
-      const map: Record<string, IntegrationRecord["provider"]> = {
-        "prov-linkedin": "linkedin",
-        "prov-instagram": "instagram",
-        "prov-ga4": "ga4",
-        "prov-hubspot": "hubspot",
-      };
-      const match = integrations.find((i) => i.provider === map[prov.id]);
-      const connected = match?.status === "connected";
-      if (!connected) {
-        return {
-          id: prov.id,
-          provider: prov.provider,
-          connected: false,
-          impressions: null,
-          enquiries: null,
-          conversion_rate: null,
-        };
-      }
-      return {
-        ...prov,
-        connected: true,
-        impressions: prov.impressions ?? (prov.id === "prov-instagram" ? 6240 : 4120),
-        enquiries: prov.enquiries ?? (prov.id === "prov-instagram" ? 5 : 11),
-        conversion_rate: prov.conversion_rate ?? (prov.id === "prov-instagram" ? "2.1%" : "4.6%"),
-        last_synced: "Just now",
-      };
-    });
+  // Analytics derived strictly from live Integrations returned by backend
+  const analyticsProviders: AnalyticsProviderSummary[] = integrations.map(
+    (integ) => ({
+      id: integ.id,
+      provider: integ.display_name || integ.provider,
+      connected: integ.status === "connected",
+      last_synced: integ.status === "connected" ? "Synced" : null,
+      impressions: null,
+      enquiries: null,
+      conversion_rate: null,
+    })
+  );
 
   const createManualDraft = async (input: {
     title: string;
@@ -816,7 +814,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       source: `Market Research (${publisher})`,
       verified_need: excerpt,
       fit_rationale: `Matched from saved Market Research report targeting ${market}.`,
-      owner_name: user?.name ?? "Haman Thapa",
+      owner_name: user?.name ?? "Workspace Owner",
       status: "new",
       next_follow_up_at: "2026-12-06",
       overdue: false,
@@ -864,7 +862,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       source: input.source ?? "Manual Entry",
       verified_need: "Discovery call requested to scope AI automation.",
       fit_rationale: "Aligned with DevOpsMinders flagship AI solutions.",
-      owner_name: user?.name ?? "Arshdeep Kaur",
+      owner_name: user?.name ?? "Workspace Owner",
       status: "new",
       next_follow_up_at: "2026-12-06",
       overdue: false,
@@ -1057,6 +1055,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         integrations,
         brand,
         activity,
+        dashboardSummary,
         isRefreshingData,
         createManualDraft,
         generateContentDraft,

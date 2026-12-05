@@ -28,6 +28,7 @@ export interface AuthUser {
   name: string;
   email: string;
   is_active: boolean;
+  email_verified?: boolean;
   email_verified_at?: string | null;
   created_at?: string;
 }
@@ -47,8 +48,8 @@ export interface WorkspaceInfo extends WorkspaceOut {
 
 export interface MembershipOut {
   id: string;
-  workspace_id: string;
-  user_id: string;
+  workspace_id?: string;
+  user_id?: string;
   role: WorkspaceRole;
   status: "active" | "suspended" | "invited";
   workspace?: WorkspaceOut | null;

@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, ToastBanner } from "@/components/ui/Primitives";
+import { Eye, EyeOff } from "lucide-react";
+import { AuthLayout } from "@/components/auth/AuthLayout";
+import { Button, ToastBanner } from "@/components/ui/Primitives";
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 export default function RegisterPage() {
@@ -14,6 +15,7 @@ export default function RegisterPage() {
   const [workspaceName, setWorkspaceName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,129 +40,132 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-offwhite flex items-center justify-center p-4">
-      <Card className="w-full max-w-md p-6 sm:p-8 space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-[12px] bg-white border border-border-subtle p-1 flex items-center justify-center shrink-0">
-            <Image
-              src="/devopsminders-logo.jpg"
-              alt="DevOpsMinders logo"
-              width={36}
-              height={36}
-              className="w-full h-full object-contain rounded-[8px]"
-              priority
-            />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-forest">
-              Create your SaaS Workspace
-            </h1>
-            <p className="text-xs text-slate-copy">
-              POST /api/v1/auth/register · Owner role provisioned
-            </p>
-          </div>
+    <AuthLayout
+      title="Create your workspace"
+      subtitle="Set up your organization account to start managing content, research, and leads."
+      footer={
+        <div className="flex items-center justify-between text-xs text-slate-copy">
+          <span>Already have an account?</span>
+          <Link
+            href="/login"
+            className="font-semibold text-forest hover:underline underline-offset-2"
+          >
+            Sign in
+          </Link>
         </div>
+      }
+    >
+      <ToastBanner
+        message={error}
+        tone="error"
+        onDismiss={() => setError(null)}
+      />
 
-        <ToastBanner
-          message={error}
-          tone="error"
-          onDismiss={() => setError(null)}
-        />
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label
               htmlFor="reg-name"
-              className="block text-sm font-medium text-forest mb-1"
+              className="block text-sm font-medium text-forest mb-1.5"
             >
-              Your full name
+              Full name
             </label>
             <input
               id="reg-name"
               type="text"
               required
-              placeholder="e.g. Arshdeep Kaur"
+              autoComplete="name"
+              placeholder="Your full name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy"
+              className="w-full min-h-[44px] px-3.5 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy focus:border-forest"
             />
           </div>
 
           <div>
             <label
               htmlFor="reg-ws"
-              className="block text-sm font-medium text-forest mb-1"
+              className="block text-sm font-medium text-forest mb-1.5"
             >
-              Workspace / Company name
+              Company / Workspace
             </label>
             <input
               id="reg-ws"
               type="text"
               required
-              placeholder="e.g. DevOpsMinders"
+              placeholder="Your company name"
               value={workspaceName}
               onChange={(e) => setWorkspaceName(e.target.value)}
-              className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy"
+              className="w-full min-h-[44px] px-3.5 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy focus:border-forest"
             />
           </div>
+        </div>
 
-          <div>
-            <label
-              htmlFor="reg-email"
-              className="block text-sm font-medium text-forest mb-1"
-            >
-              Work email
-            </label>
-            <input
-              id="reg-email"
-              type="email"
-              required
-              placeholder="you@company.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy"
-            />
-          </div>
+        <div>
+          <label
+            htmlFor="reg-email"
+            className="block text-sm font-medium text-forest mb-1.5"
+          >
+            Work email
+          </label>
+          <input
+            id="reg-email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="you@company.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full min-h-[44px] px-3.5 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy focus:border-forest"
+          />
+        </div>
 
-          <div>
-            <label
-              htmlFor="reg-pass"
-              className="block text-sm font-medium text-forest mb-1"
-            >
-              Password
-            </label>
+        <div>
+          <label
+            htmlFor="reg-pass"
+            className="block text-sm font-medium text-forest mb-1.5"
+          >
+            Password
+          </label>
+          <div className="relative">
             <input
               id="reg-pass"
-              type="password"
+              type={showPassword ? "text" : "password"}
               required
               minLength={10}
+              autoComplete="new-password"
               placeholder="Minimum 10 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy"
+              className="w-full min-h-[44px] pl-3.5 pr-10 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest placeholder:text-muted-copy focus:border-forest"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-copy hover:text-forest cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
           </div>
-
-          <Button
-            type="submit"
-            className="w-full"
-            loading={loading}
-            loadingText="Creating workspace..."
-          >
-            Create workspace
-          </Button>
-        </form>
-
-        <div className="pt-4 border-t border-border-subtle flex items-center justify-between text-xs text-slate-copy">
-          <span>Already have an account?</span>
-          <Link
-            href="/login"
-            className="font-semibold text-forest underline underline-offset-2"
-          >
-            Sign in
-          </Link>
+          <p className="text-xs text-muted-copy mt-1">
+            Use at least 10 characters for workspace security.
+          </p>
         </div>
-      </Card>
-    </div>
+
+        <Button
+          type="submit"
+          className="w-full min-h-[44px]"
+          loading={loading}
+          loadingText="Creating workspace..."
+        >
+          Create workspace
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }

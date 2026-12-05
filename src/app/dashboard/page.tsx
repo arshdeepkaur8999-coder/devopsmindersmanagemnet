@@ -9,15 +9,21 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export default function DashboardPage() {
-  const { contentItems, leads, analyticsProviders, activity } = useWorkspace();
+  const { contentItems, leads, analyticsProviders, activity, dashboardSummary } =
+    useWorkspace();
 
-  const postsThisMonth = contentItems.filter(
-    (c) =>
-      c.status === "scheduled" ||
-      c.status === "published" ||
-      c.status === "approved" ||
-      c.status === "failed"
-  );
+  const postsThisMonthCount = dashboardSummary
+    ? dashboardSummary.posts.scheduled +
+      dashboardSummary.posts.approved +
+      dashboardSummary.posts.published +
+      dashboardSummary.posts.failed
+    : contentItems.filter(
+        (c) =>
+          c.status === "scheduled" ||
+          c.status === "published" ||
+          c.status === "approved" ||
+          c.status === "failed"
+      ).length;
   const draftsInReview = contentItems.filter(
     (c) => c.status === "draft" || c.status === "awaiting_approval"
   );
@@ -25,6 +31,9 @@ export default function DashboardPage() {
     (l) => l.status === "qualified" || l.status === "proposal" || l.status === "won"
   );
   const overdueLeads = leads.filter((l) => l.overdue);
+  const totalLeadsCount = dashboardSummary?.leads.total ?? leads.length;
+  const overdueLeadsCount =
+    dashboardSummary?.leads.overdue_follow_ups ?? overdueLeads.length;
   const failedPosts = contentItems.filter((c) => c.status === "failed");
 
   const connectedEnquiries = analyticsProviders
@@ -37,19 +46,19 @@ export default function DashboardPage() {
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <KpiCard
           label="Posts this month"
-          value={pad2(postsThisMonth.length)}
+          value={pad2(postsThisMonthCount)}
           caption="Scheduled, approved & published"
           href="/calendar"
         />
         <KpiCard
           label="Qualified leads"
           value={pad2(qualifiedLeads.length)}
-          caption={`${leads.length} total active leads`}
+          caption={`${totalLeadsCount} total active leads`}
           href="/leads"
         />
         <KpiCard
           label="Follow-ups due"
-          value={pad2(overdueLeads.length)}
+          value={pad2(overdueLeadsCount)}
           caption={`${connectedEnquiries} verified enquiries this month`}
           href="/leads"
         />

@@ -77,6 +77,7 @@ export default function ContentStudioPage() {
   const [showRejectBox, setShowRejectBox] = useState(false);
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isCreatingManual, setIsCreatingManual] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamedText, setStreamedText] = useState("");
@@ -648,18 +649,23 @@ export default function ContentStudioPage() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!manualTitle.trim() || !manualBody.trim()) return;
-            const created = await createManualDraft({
-              title: manualTitle.trim(),
-              platform,
-              format,
-              body: manualBody.trim(),
-            });
-            setSelectedId(created.id);
-            setManualTitle("");
-            setManualBody("");
-            setManualOpen(false);
-            setToast(`Created manual draft "${created.title}".`);
+            if (!manualTitle.trim() || !manualBody.trim() || isCreatingManual) return;
+            setIsCreatingManual(true);
+            try {
+              const created = await createManualDraft({
+                title: manualTitle.trim(),
+                platform,
+                format,
+                body: manualBody.trim(),
+              });
+              setSelectedId(created.id);
+              setManualTitle("");
+              setManualBody("");
+              setManualOpen(false);
+              setToast(`Created manual draft "${created.title}".`);
+            } finally {
+              setIsCreatingManual(false);
+            }
           }}
           className="space-y-4"
         >
@@ -691,7 +697,12 @@ export default function ContentStudioPage() {
               className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest"
             />
           </div>
-          <Button type="submit" className="w-full">
+          <Button
+            type="submit"
+            className="w-full"
+            loading={isCreatingManual}
+            loadingText="Creating draft..."
+          >
             Save manual draft
           </Button>
         </form>

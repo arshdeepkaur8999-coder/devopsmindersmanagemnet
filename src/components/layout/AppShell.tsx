@@ -46,16 +46,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [newWsOpen, setNewWsOpen] = useState(false);
   const [newWsName, setNewWsName] = useState("");
   const [newWsTz, setNewWsTz] = useState("Asia/Kolkata");
+  const [isCreatingWs, setIsCreatingWs] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [booting, setBooting] = useState(true);
+  const [bootFading, setBootFading] = useState(false);
   const [routeTransitioning, setRouteTransitioning] = useState(false);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setBooting(false), 450);
-    return () => window.clearTimeout(t);
+    const fadeTimer = window.setTimeout(() => setBootFading(true), 280);
+    const doneTimer = window.setTimeout(() => setBooting(false), 540);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(doneTimer);
+    };
   }, []);
 
   useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
     const startTimer = window.setTimeout(() => setRouteTransitioning(true), 0);
     const endTimer = window.setTimeout(() => setRouteTransitioning(false), 220);
     return () => {
@@ -74,12 +88,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isAuthRoute && backendMode === "live" && authReady && !user) {
       router.replace("/login");
+    } else if (
+      (pathname === "/login" || pathname === "/register") &&
+      backendMode === "live" &&
+      authReady &&
+      user
+    ) {
+      router.replace("/dashboard");
     }
-  }, [isAuthRoute, backendMode, authReady, user, router]);
+  }, [isAuthRoute, pathname, backendMode, authReady, user, router]);
 
   // Auth routes render without the workspace sidebar/header
   if (isAuthRoute) {
     return <>{children}</>;
+  }
+
+  // Never render protected workspace DOM before session is verified in live mode
+  if (backendMode === "live" && (!authReady || !user)) {
+    return (
+      <div
+        role="status"
+        aria-label="Verifying session"
+        className="min-h-screen bg-offwhite flex flex-col items-center justify-center p-6 text-center"
+      >
+        <div className="w-12 h-12 rounded-[14px] bg-white border border-border-subtle p-1.5 flex items-center justify-center shadow-sm mb-3">
+          <Loader2 className="w-6 h-6 animate-spin text-forest" />
+        </div>
+        <p className="text-sm font-semibold text-forest">
+          Verifying workspace session...
+        </p>
+        <p className="text-xs text-slate-copy mt-1">
+          Redirecting if authentication is required.
+        </p>
+      </div>
+    );
   }
 
   const currentNav =
@@ -89,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     item.label.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const initials = (user?.name ?? "AK")
+  const initials = (user?.name ?? "U")
     .split(" ")
     .map((p) => p[0])
     .join("")
@@ -212,7 +254,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           aria-label="Loading workspace"
-          className="fixed inset-0 z-[70] bg-offwhite flex flex-col items-center justify-center p-6 text-center"
+          className={`fixed inset-0 z-[70] bg-offwhite flex flex-col items-center justify-center p-6 text-center transition-opacity duration-250 ${
+            bootFading ? "opacity-0 pointer-events-none" : "opacity-100"
+          }`}
         >
           <div className="w-16 h-16 rounded-[16px] bg-white border border-border-subtle p-1.5 flex items-center justify-center shadow-md mb-4">
             <Image
@@ -520,10 +564,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!newWsName.trim()) return;
-                await createWorkspace(newWsName.trim(), newWsTz);
-                setNewWsName("");
-                setNewWsOpen(false);
+                if (!newWsName.trim() || isCreatingWs) return;
+                setIsCreatingWs(true);
+                try {
+                  await createWorkspace(newWsName.trim(), newWsTz);
+                  setNewWsName("");
+                  setNewWsOpen(false);
+                } finally {
+                  setIsCreatingWs(false);
+                }
               }}
               className="space-y-3"
             >
@@ -558,10 +607,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </select>
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="secondary" size="sm" onClick={() => setNewWsOpen(false)}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isCreatingWs}
+                  onClick={() => setNewWsOpen(false)}
+                >
                   Cancel
                 </Button>
-                <Button type="submit" size="sm">
+                <Button
+                  type="submit"
+                  size="sm"
+                  loading={isCreatingWs}
+                  loadingText="Creating..."
+                >
                   Create workspace
                 </Button>
               </div>
