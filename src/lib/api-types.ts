@@ -291,29 +291,36 @@ export interface OutreachDraftOut {
 
 export interface DashboardSummary {
   posts: {
-    draft: number;
+    drafts: number;
     awaiting_approval: number;
-    approved: number;
     scheduled: number;
-    published: number;
-    failed: number;
+    source?: string | null;
+    as_of?: string | null;
   };
   leads: {
-    total: number;
-    open: number;
-    overdue_follow_ups: number;
-    won: number;
+    status?: string;
+    new: number;
+    qualified: number;
+    follow_ups_due: number;
+    source?: string | null;
+    as_of?: string | null;
   };
-  social_metrics: Record<string, unknown>;
+  social_metrics: {
+    status?: string;
+    reach?: number | null;
+    source?: string | null;
+    as_of?: string | null;
+  };
 }
 
 export interface PriorityItem {
-  id: string;
-  kind: string;
+  type: string;
+  priority: "high" | "medium" | "low" | string;
+  entity_type: string;
+  entity_id: string;
   title: string;
-  subtitle?: string;
   due_at?: string | null;
-  action_url?: string;
+  created_at: string;
 }
 
 export interface PriorityList {
@@ -326,9 +333,11 @@ export interface ActivityItem {
   action: string;
   entity_type: string;
   entity_id: string;
+  actor_user_id?: string | null;
   actor_name?: string;
   summary?: string;
   created_at: string;
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface AnalyticsProviderSummary {

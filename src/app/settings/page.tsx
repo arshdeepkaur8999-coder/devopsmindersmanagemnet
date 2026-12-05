@@ -44,54 +44,84 @@ export default function SettingsPage() {
   const [isInviting, setIsInviting] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
 
-  const handleOAuthConnect = (item: IntegrationRecord) => {
+  const handleOAuthConnect = async (item: IntegrationRecord) => {
     if (connectingId || !canManageSettings) return;
+    setErrorToast(null);
     setConnectingId(item.id);
-    window.setTimeout(async () => {
+    try {
       await connectIntegration(item.id);
-      setConnectingId(null);
       setToast(`Connected ${item.display_name} via backend OAuth.`);
-    }, 450);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to connect integration."
+      );
+    } finally {
+      setConnectingId(null);
+    }
   };
 
-  const handleConfirmDisconnect = () => {
+  const handleConfirmDisconnect = async () => {
     if (!disconnectTarget || isDisconnecting) return;
+    setErrorToast(null);
     setIsDisconnecting(true);
-    window.setTimeout(async () => {
+    try {
       await disconnectIntegration(disconnectTarget.id);
-      setIsDisconnecting(false);
-      setDisconnectTarget(null);
       setToast(`Disconnected ${disconnectTarget.display_name}.`);
-    }, 400);
+      setDisconnectTarget(null);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to disconnect integration."
+      );
+    } finally {
+      setIsDisconnecting(false);
+    }
   };
 
-  const handleSaveBrand = (e: React.FormEvent) => {
+  const handleSaveBrand = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSavingBrand || !canManageSettings) return;
+    setErrorToast(null);
     setIsSavingBrand(true);
-    window.setTimeout(async () => {
+    try {
       await updateBrandProfile(brandForm);
-      setIsSavingBrand(false);
       setToast("Brand profile saved across workspace.");
-    }, 400);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to save brand profile."
+      );
+    } finally {
+      setIsSavingBrand(false);
+    }
   };
 
-  const handleInviteMember = (e: React.FormEvent) => {
+  const handleInviteMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteEmail.trim() || isInviting) return;
+    setErrorToast(null);
     setIsInviting(true);
-    window.setTimeout(async () => {
+    try {
       await inviteMember(inviteEmail.trim(), inviteRole);
       setInviteEmail("");
-      setIsInviting(false);
       setToast("Workspace member invitation sent.");
-    }, 350);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to invite member."
+      );
+    } finally {
+      setIsInviting(false);
+    }
   };
 
   return (
     <div className="space-y-6">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
+      <ToastBanner
+        message={errorToast}
+        tone="error"
+        onDismiss={() => setErrorToast(null)}
+      />
 
       {/* Clean 3-Tab Switcher */}
       <div className="flex flex-wrap gap-2 border-b border-border-subtle pb-3">
@@ -365,11 +395,21 @@ export default function SettingsPage() {
                         <select
                           aria-label={`Role for ${m.email}`}
                           value={m.role}
-                          onChange={(e) =>
-                            void updateMember(m.id, {
-                              role: e.target.value as WorkspaceRole,
-                            })
-                          }
+                          onChange={async (e) => {
+                            setErrorToast(null);
+                            try {
+                              await updateMember(m.id, {
+                                role: e.target.value as WorkspaceRole,
+                              });
+                              setToast(`Updated role for ${m.email}.`);
+                            } catch (err) {
+                              setErrorToast(
+                                err instanceof Error
+                                  ? err.message
+                                  : "Unable to update member role."
+                              );
+                            }
+                          }}
                           className="min-h-[32px] px-2 rounded-[8px] border border-border-subtle text-xs text-forest bg-surface"
                         >
                           <option value="admin">admin</option>
@@ -378,12 +418,24 @@ export default function SettingsPage() {
                         </select>
                         <button
                           type="button"
-                          onClick={() =>
-                            void updateMember(m.id, {
-                              status:
-                                m.status === "active" ? "suspended" : "active",
-                            })
-                          }
+                          onClick={async () => {
+                            setErrorToast(null);
+                            try {
+                              await updateMember(m.id, {
+                                status:
+                                  m.status === "active"
+                                    ? "suspended"
+                                    : "active",
+                              });
+                              setToast(`Updated status for ${m.email}.`);
+                            } catch (err) {
+                              setErrorToast(
+                                err instanceof Error
+                                  ? err.message
+                                  : "Unable to update member status."
+                              );
+                            }
+                          }}
                           className="text-xs px-2.5 py-1 rounded-[8px] border border-border-subtle text-forest hover:bg-offwhite cursor-pointer"
                         >
                           {m.status === "active" ? "Suspend" : "Activate"}

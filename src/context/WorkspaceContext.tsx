@@ -26,6 +26,8 @@ import type {
   MemberUpdateRequest,
   MeResponse,
   PageResponse,
+  PriorityItem,
+  PriorityList,
   RegisterResponse,
   ReportAccepted,
   ResearchReport,
@@ -73,6 +75,7 @@ interface WorkspaceContextValue {
   brand: BrandProfile;
   activity: ActivityItem[];
   dashboardSummary: DashboardSummary | null;
+  dashboardPriorities: PriorityItem[];
   isRefreshingData: boolean;
 
   // Content & Calendar actions (/api/v1/content & /api/v1/calendar)
@@ -165,6 +168,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [dashboardSummary, setDashboardSummary] =
     useState<DashboardSummary | null>(null);
+  const [dashboardPriorities, setDashboardPriorities] = useState<
+    PriorityItem[]
+  >([]);
   const [isRefreshingData, setIsRefreshingData] = useState(false);
   const refreshTimerRef = useRef<number | null>(null);
 
@@ -215,6 +221,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         integrationsRes,
         brandRes,
         summaryRes,
+        prioritiesRes,
         activityRes,
       ] = await Promise.allSettled([
         apiRequest<PageResponse<WorkspaceMember>>(
@@ -226,6 +233,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         apiRequest<IntegrationList>("/integrations"),
         apiRequest<BrandProfile>("/brand-profile"),
         apiRequest<DashboardSummary>("/dashboard/summary"),
+        apiRequest<PriorityList>("/dashboard/priorities?limit=20"),
         apiRequest<PageResponse<BackendActivityItem>>("/dashboard/activity?limit=20"),
       ]);
 
@@ -238,12 +246,38 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       }
       if (brandRes.status === "fulfilled") setBrand(brandRes.value);
       if (summaryRes.status === "fulfilled") setDashboardSummary(summaryRes.value);
+      if (prioritiesRes.status === "fulfilled") {
+        setDashboardPriorities(prioritiesRes.value.items);
+      }
       if (activityRes.status === "fulfilled") {
+        const formatAction = (action: string, entityType: string) => {
+          const map: Record<string, string> = {
+            "user.registered": "Workspace account registered",
+            "member.invited": "Invited a team member",
+            "member.updated": "Updated member permissions",
+            "content.created": "Created a content draft",
+            "content.updated": "Updated a content draft",
+            "content.approved": "Approved content for publishing",
+            "lead.created": "Added a new CRM lead",
+            "research.created": "Started a market research report",
+          };
+          return map[action] ?? `${action.replace(/\./g, " ")} (${entityType})`;
+        };
+        const formatTimestamp = (iso: string) => {
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return iso;
+          return d.toLocaleString("en-IN", {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          });
+        };
         setActivity(
           activityRes.value.items.map((a) => ({
             id: a.id,
-            text: a.summary || `${a.action} (${a.entity_type})`,
-            meta: `${a.actor_name ?? "Member"} · ${a.created_at}`,
+            text: a.summary || formatAction(a.action, a.entity_type),
+            meta: `${a.actor_name ?? "Member"} · ${formatTimestamp(a.created_at)}`,
             type:
               a.entity_type === "lead" ||
               a.entity_type === "research" ||
@@ -387,6 +421,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setBrand(EMPTY_LIVE_BRAND);
       setActivity([]);
       setDashboardSummary(null);
+      setDashboardPriorities([]);
     }
     setUser(null);
   };
@@ -1056,6 +1091,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         brand,
         activity,
         dashboardSummary,
+        dashboardPriorities,
         isRefreshingData,
         createManualDraft,
         generateContentDraft,
