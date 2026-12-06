@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -231,7 +232,7 @@ export function SlideDrawer({
 }) {
   if (!open) return null;
 
-  return (
+  const drawer = (
     <div
       role="dialog"
       aria-modal="true"
@@ -264,6 +265,10 @@ export function SlideDrawer({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(drawer, document.body)
+    : drawer;
 }
 
 export function StatePanel({
@@ -377,7 +382,7 @@ export function ConfirmModal({
 }) {
   if (!open) return null;
 
-  return (
+  const modal = (
     <div
       role="dialog"
       aria-modal="true"
@@ -427,6 +432,10 @@ export function ConfirmModal({
       </Card>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(modal, document.body)
+    : modal;
 }
 
 export function ToastBanner({

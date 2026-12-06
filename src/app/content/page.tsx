@@ -86,6 +86,7 @@ export default function ContentStudioPage() {
   >(null);
   const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
   const timersRef = useRef<number[]>([]);
 
   const filteredItems = contentItems.filter((c) => {
@@ -94,7 +95,7 @@ export default function ContentStudioPage() {
     const okSearch =
       !q ||
       c.title.toLowerCase().includes(q) ||
-      c.topic.toLowerCase().includes(q);
+      (c.topic?.toLowerCase().includes(q) ?? false);
     return okStatus && okSearch;
   });
   const activeDraft =
@@ -115,6 +116,7 @@ export default function ContentStudioPage() {
     if (isGenerating || isStreaming || !canEdit) return;
     clearTimers();
     setToast(null);
+    setErrorToast(null);
     setIsGenerating(true);
     setGenerationStep(0);
 
@@ -122,16 +124,17 @@ export default function ContentStudioPage() {
     const t2 = window.setTimeout(() => setGenerationStep(2), 900);
     timersRef.current.push(t1, t2);
 
-    const created = await generateContentDraft({
-      topic: topic.trim() || "AI Automation for Growing Businesses",
-      audience: audience.trim() || brand.audience,
-      platform,
-      format,
-      tone,
-      call_to_action: cta.trim() || brand.default_cta,
-    });
+    try {
+      const created = await generateContentDraft({
+        topic: topic.trim() || "AI Automation for Growing Businesses",
+        audience: audience.trim() || brand.audience || "B2B Decision Makers",
+        platform,
+        format,
+        tone,
+        call_to_action: cta.trim() || brand.default_cta || "Book a demo",
+      });
 
-    const t3 = window.setTimeout(() => {
+      clearTimers();
       setSelectedId(created.id);
       setTopic("");
       setAudience("");
@@ -154,78 +157,113 @@ export default function ContentStudioPage() {
         }
       }, 20);
       timersRef.current.push(intervalId);
-    }, 1350);
-    timersRef.current.push(t3);
+    } catch (err) {
+      clearTimers();
+      setIsGenerating(false);
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to generate AI draft."
+      );
+    }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!activeDraft || busyAction) return;
+    setErrorToast(null);
     setBusyAction("save");
-    const t = window.setTimeout(async () => {
+    try {
       await saveContentItem(activeDraft.id);
-      setBusyAction(null);
       setToast(`Saved edits to "${activeDraft.title}".`);
-    }, 350);
-    timersRef.current.push(t);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to save draft."
+      );
+    } finally {
+      setBusyAction(null);
+    }
   };
 
-  const handleSubmitForApproval = () => {
+  const handleSubmitForApproval = async () => {
     if (!activeDraft || busyAction) return;
+    setErrorToast(null);
     setBusyAction("submit");
-    const t = window.setTimeout(async () => {
+    try {
       await submitForApproval(activeDraft.id);
-      setBusyAction(null);
       setToast("Submitted for approval (awaiting_approval).");
-    }, 350);
-    timersRef.current.push(t);
-  };
-
-  const handleApprove = () => {
-    if (!activeDraft || busyAction) return;
-    setBusyAction("approve");
-    const t = window.setTimeout(async () => {
-      await approveContent(activeDraft.id);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to submit for approval."
+      );
+    } finally {
       setBusyAction(null);
-      setToast("Content approved. Publish is now unlocked.");
-    }, 350);
-    timersRef.current.push(t);
+    }
   };
 
-  const handleReject = () => {
+  const handleApprove = async () => {
+    if (!activeDraft || busyAction) return;
+    setErrorToast(null);
+    setBusyAction("approve");
+    try {
+      await approveContent(activeDraft.id);
+      setToast("Content approved. Publish is now unlocked.");
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to approve content."
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleReject = async () => {
     if (!activeDraft || !rejectComment.trim() || busyAction) return;
+    setErrorToast(null);
     setBusyAction("reject");
-    const t = window.setTimeout(async () => {
+    try {
       await rejectContent(activeDraft.id, rejectComment.trim());
       setRejectComment("");
       setShowRejectBox(false);
-      setBusyAction(null);
       setToast("Returned to draft with reviewer feedback.");
-    }, 350);
-    timersRef.current.push(t);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to return draft."
+      );
+    } finally {
+      setBusyAction(null);
+    }
   };
 
-  const handleDuplicate = () => {
+  const handleDuplicate = async () => {
     if (!activeDraft || busyAction) return;
+    setErrorToast(null);
     setBusyAction("duplicate");
-    const t = window.setTimeout(async () => {
+    try {
       const dup = await duplicateContent(activeDraft.id);
       if (dup) setSelectedId(dup.id);
-      setBusyAction(null);
       setToast(`Duplicated "${activeDraft.title}" as a new draft.`);
-    }, 350);
-    timersRef.current.push(t);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to duplicate draft."
+      );
+    } finally {
+      setBusyAction(null);
+    }
   };
 
-  const handleConfirmPublish = () => {
+  const handleConfirmPublish = async () => {
     if (!activeDraft || busyAction) return;
+    setErrorToast(null);
     setBusyAction("publish");
-    const t = window.setTimeout(async () => {
+    try {
       await publishNow(activeDraft.id);
-      setBusyAction(null);
       setConfirmPublishOpen(false);
       setToast(`Published "${activeDraft.title}" to ${activeDraft.platform}.`);
-    }, 450);
-    timersRef.current.push(t);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to publish content."
+      );
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const progressPct = Math.round(
@@ -235,6 +273,11 @@ export default function ContentStudioPage() {
   return (
     <div className="space-y-5">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
+      <ToastBanner
+        message={errorToast}
+        tone="error"
+        onDismiss={() => setErrorToast(null)}
+      />
 
       {/* Clean Filter & Primary Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -503,7 +546,7 @@ export default function ContentStudioPage() {
       <SlideDrawer
         open={generateOpen}
         title="Generate AI draft"
-        subtitle="POST /api/v1/content/generate · Saved as draft by default"
+        subtitle="Generate an AI draft · Saved as draft by default"
         onClose={() => !isGenerating && setGenerateOpen(false)}
       >
         {isGenerating ? (
@@ -643,13 +686,14 @@ export default function ContentStudioPage() {
       <SlideDrawer
         open={manualOpen}
         title="Create manual draft"
-        subtitle="POST /api/v1/content · Saved as draft"
+        subtitle="Create a manual draft · Saved as draft"
         onClose={() => setManualOpen(false)}
       >
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             if (!manualTitle.trim() || !manualBody.trim() || isCreatingManual) return;
+            setErrorToast(null);
             setIsCreatingManual(true);
             try {
               const created = await createManualDraft({
@@ -663,6 +707,10 @@ export default function ContentStudioPage() {
               setManualBody("");
               setManualOpen(false);
               setToast(`Created manual draft "${created.title}".`);
+            } catch (err) {
+              setErrorToast(
+                err instanceof Error ? err.message : "Unable to create draft."
+              );
             } finally {
               setIsCreatingManual(false);
             }

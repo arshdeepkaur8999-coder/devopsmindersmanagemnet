@@ -25,12 +25,14 @@ import type {
   LeadStage,
   MemberUpdateRequest,
   MeResponse,
+  OutreachDraftOut,
   PageResponse,
   PriorityItem,
   PriorityList,
   RegisterResponse,
   ReportAccepted,
   ResearchReport,
+  ResearchSource,
   TokenResponse,
   WorkspaceInfo,
   WorkspaceMember,
@@ -110,24 +112,38 @@ interface WorkspaceContextValue {
     time_window_days?: number;
   }) => Promise<ResearchReport>;
   markReportReviewed: (reportId: string) => Promise<void>;
-  convertFindingToContent: (excerpt: string, publisher: string) => Promise<string>;
-  convertFindingToLead: (excerpt: string, publisher: string, market: string) => Promise<string>;
+  loadReportSources: (reportId: string) => Promise<void>;
+  convertFindingToContent: (
+    reportId: string,
+    excerpt: string,
+    publisher: string
+  ) => Promise<string>;
+  convertFindingToLead: (
+    reportId: string,
+    excerpt: string,
+    publisher: string,
+    market: string
+  ) => Promise<string>;
 
   // Leads & CRM actions (/api/v1/leads)
   createLead: (input: {
     contact_name: string;
     company: string;
-    role_title: string;
+    email?: string;
+    website?: string;
+    role_title?: string;
     industry?: string;
     source?: string;
   }) => Promise<void>;
   updateLeadStage: (id: string, stage: LeadStage) => Promise<void>;
   completeLeadFollowUp: (id: string, notes: string) => Promise<void>;
+  generateLeadOutreach: (id: string) => Promise<void>;
   approveLeadOutreach: (id: string) => Promise<void>;
 
   // Analytics & Integrations (/api/v1/analytics, /api/v1/integrations & /api/v1/brand-profile)
   syncAnalytics: () => Promise<void>;
   connectIntegration: (id: string) => Promise<void>;
+  refreshIntegration: (id: string) => Promise<void>;
   disconnectIntegration: (id: string) => Promise<void>;
   updateBrandProfile: (brand: BrandProfile) => Promise<void>;
 }
@@ -242,7 +258,21 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (researchRes.status === "fulfilled") setResearchReports(researchRes.value.items);
       if (leadsRes.status === "fulfilled") setLeads(leadsRes.value.items);
       if (integrationsRes.status === "fulfilled") {
-        setIntegrations(integrationsRes.value.items);
+        const connectedItems = integrationsRes.value.items ?? [];
+        const connectedProviders = new Set(connectedItems.map((i) => i.provider));
+        const availableProviders: IntegrationRecord[] = (
+          integrationsRes.value.providers ?? []
+        )
+          .filter((p) => !connectedProviders.has(p.provider))
+          .map((p) => ({
+            id: `provider-${p.provider}`,
+            provider: p.provider,
+            display_name: p.display_name,
+            status: "disconnected",
+            scopes: p.capabilities ?? [],
+            capabilities: p.capabilities ?? [],
+          }));
+        setIntegrations([...connectedItems, ...availableProviders]);
       }
       if (brandRes.status === "fulfilled") setBrand(brandRes.value);
       if (summaryRes.status === "fulfilled") setDashboardSummary(summaryRes.value);
@@ -555,7 +585,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       workspace_id: activeWorkspace.id,
       title: input.title,
       topic: input.title,
-      audience: brand.audience,
+      audience: brand.audience ?? "",
       platform: input.platform,
       format: input.format,
       tone: "practical",
@@ -648,7 +678,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const found = contentItems.find((c) => c.id === id);
     if (!found) return;
     if (isLiveBackendConfigured()) {
-      await apiRequest(`/content/${id}/approve`, { method: "POST" });
+      await apiRequest(`/content/${id}/approve`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
     }
     updateContentItem(id, { status: "approved", reviewer_comment: null });
     logActivity(`Approved "${found.title}"`, "content");
@@ -695,18 +728,30 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const scheduleContent = async (id: string, scheduledAt: string) => {
     const found = contentItems.find((c) => c.id === id);
     if (!found) return;
+    const parsedDate = new Date(scheduledAt);
+    const isoScheduledAt = Number.isNaN(parsedDate.getTime())
+      ? scheduledAt
+      : parsedDate.toISOString();
     if (isLiveBackendConfigured()) {
-      await apiRequest("/calendar/schedule", {
-        method: "POST",
-        body: JSON.stringify({ content_id: id, scheduled_at: scheduledAt }),
-      });
+      if (found.status === "scheduled") {
+        await apiRequest(`/calendar/items/${id}/schedule`, {
+          method: "PATCH",
+          body: JSON.stringify({ scheduled_at: isoScheduledAt }),
+        });
+      } else {
+        await apiRequest("/calendar/schedule", {
+          method: "POST",
+          idempotencyKey: createIdempotencyKey("sched"),
+          body: JSON.stringify({ content_id: id, scheduled_at: isoScheduledAt }),
+        });
+      }
     }
     updateContentItem(id, {
       status: "scheduled",
-      scheduled_at: scheduledAt,
+      scheduled_at: isoScheduledAt,
       failure_reason: null,
     });
-    logActivity(`Scheduled "${found.title}" for ${scheduledAt}`, "calendar");
+    logActivity(`Scheduled "${found.title}" for ${isoScheduledAt}`, "calendar");
   };
 
   const cancelSchedule = async (id: string) => {
@@ -727,10 +772,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const found = contentItems.find((c) => c.id === id);
     if (!found || found.status !== "approved") return;
     if (isLiveBackendConfigured()) {
-      await apiRequest(`/calendar/items/${id}/publish-now`, {
-        method: "POST",
-        idempotencyKey: createIdempotencyKey("pub"),
-      });
+      const updated = await apiRequest<ContentItem>(
+        `/calendar/items/${id}/publish-now`,
+        {
+          method: "POST",
+          idempotencyKey: createIdempotencyKey("pub"),
+        }
+      );
+      updateContentItem(id, updated);
+      logActivity(`Queued publish for "${found.title}" on ${found.platform}`, "calendar");
+      return;
     }
     updateContentItem(id, {
       status: "published",
@@ -807,17 +858,47 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     logActivity(`Marked research report ${reportId} reviewed`, "research");
   };
 
+  const loadReportSources = async (reportId: string) => {
+    if (!isLiveBackendConfigured()) return;
+    const res = await apiRequest<PageResponse<ResearchSource>>(
+      `/research/${reportId}/sources?limit=50`
+    );
+    setResearchReports((prev) =>
+      prev.map((r) =>
+        r.id === reportId ? { ...r, sources: res.items } : r
+      )
+    );
+  };
+
   const convertFindingToContent = async (
+    reportId: string,
     excerpt: string,
     publisher: string
   ): Promise<string> => {
+    if (isLiveBackendConfigured()) {
+      const created = await apiRequest<ContentItem>(
+        `/research/${reportId}/create-content-brief`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            platform: "linkedin",
+            format: "text_post",
+            title: `Insight: ${publisher}`,
+          }),
+        }
+      );
+      setContentItems((prev) => [created, ...prev]);
+      logActivity(`Created Content Brief from research (${publisher})`, "content");
+      return created.id;
+    }
+
     const id = `cnt-${Date.now()}`;
     const newItem: ContentItem = {
       id,
       workspace_id: activeWorkspace.id,
       title: `Insight: ${publisher}`,
       topic: excerpt.slice(0, 90),
-      audience: brand.audience,
+      audience: brand.audience ?? "",
       platform: "linkedin",
       format: "text_post",
       tone: "educational",
@@ -835,10 +916,28 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   };
 
   const convertFindingToLead = async (
+    reportId: string,
     excerpt: string,
     publisher: string,
     market: string
   ): Promise<string> => {
+    if (isLiveBackendConfigured()) {
+      const created = await apiRequest<LeadRecord>(
+        `/research/${reportId}/create-lead`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            company: `${market} Opportunity`,
+            contact_name: "Target Account Prospect",
+            source: `Market Research (${publisher})`,
+          }),
+        }
+      );
+      setLeads((prev) => [created, ...prev]);
+      logActivity(`Created CRM Lead from research (${publisher})`, "lead");
+      return created.id;
+    }
+
     const id = `lead-${Date.now()}`;
     const newLead: LeadRecord = {
       id,
@@ -872,7 +971,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const createLead = async (input: {
     contact_name: string;
     company: string;
-    role_title: string;
+    email?: string;
+    website?: string;
+    role_title?: string;
     industry?: string;
     source?: string;
   }) => {
@@ -880,7 +981,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const created = await apiRequest<LeadRecord>("/leads", {
         method: "POST",
         idempotencyKey: createIdempotencyKey("lead"),
-        body: JSON.stringify(input),
+        body: JSON.stringify({
+          company: input.company,
+          contact_name: input.contact_name,
+          email: input.email || undefined,
+          website: input.website || undefined,
+          industry: input.industry || undefined,
+          source: input.source ?? "manual",
+        }),
       });
       setLeads((prev) => [created, ...prev]);
       logActivity(`Added lead ${created.contact_name} (${created.company})`, "lead");
@@ -938,7 +1046,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
                   notes: `Stage updated from ${l.status} to ${stage}.`,
                   occurred_at: "Dec 3, 2026",
                 },
-                ...l.activities,
+                ...(l.activities ?? []),
               ],
             }
           : l
@@ -970,13 +1078,46 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
                   notes: `Follow-up completed: ${notes}`,
                   occurred_at: "Dec 3, 2026",
                 },
-                ...l.activities,
+                ...(l.activities ?? []),
               ],
             }
           : l
       )
     );
     logActivity(`Completed follow-up for ${target.contact_name}`, "lead");
+  };
+
+  const generateLeadOutreach = async (id: string) => {
+    const target = leads.find((l) => l.id === id);
+    if (!target) return;
+    if (isLiveBackendConfigured()) {
+      const res = await apiRequest<OutreachDraftOut>(
+        `/leads/${id}/draft-outreach`,
+        {
+          method: "POST",
+          body: JSON.stringify({}),
+        }
+      );
+      const formattedDraft = res.subject
+        ? `Subject: ${res.subject}\n\n${res.body ?? ""}`
+        : res.body ?? "";
+      setLeads((prev) =>
+        prev.map((l) =>
+          l.id === id
+            ? {
+                ...l,
+                ...(res.lead ?? {}),
+                outreach_draft: formattedDraft,
+                outreach_approved: false,
+                activities: res.activity
+                  ? [res.activity, ...(l.activities ?? [])]
+                  : l.activities,
+              }
+            : l
+        )
+      );
+      logActivity(`Generated outreach draft for ${target.contact_name}`, "lead");
+    }
   };
 
   const approveLeadOutreach = async (id: string) => {
@@ -1022,6 +1163,21 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     logActivity(`Connected ${target.display_name} via backend OAuth`, "settings");
   };
 
+  const refreshIntegration = async (id: string) => {
+    const target = integrations.find((i) => i.id === id);
+    if (!target) return;
+    if (isLiveBackendConfigured()) {
+      const updated = await apiRequest<IntegrationRecord>(
+        `/integrations/${id}/refresh`,
+        { method: "POST" }
+      );
+      setIntegrations((prev) =>
+        prev.map((i) => (i.id === id ? updated : i))
+      );
+    }
+    logActivity(`Refreshed ${target.display_name} connection`, "settings");
+  };
+
   const disconnectIntegration = async (id: string) => {
     const target = integrations.find((i) => i.id === id);
     if (!target) return;
@@ -1040,12 +1196,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const updateBrandProfile = async (nextBrand: BrandProfile) => {
     if (isLiveBackendConfigured()) {
-      await apiRequest("/brand-profile", {
+      const saved = await apiRequest<BrandProfile>("/brand-profile", {
         method: "PUT",
-        body: JSON.stringify(nextBrand),
+        body: JSON.stringify({
+          logo_asset_id: nextBrand.logo_asset_id ?? null,
+          website: nextBrand.website || null,
+          services: nextBrand.services ?? [],
+          audience: nextBrand.audience || null,
+          tone: nextBrand.tone || null,
+          default_cta: nextBrand.default_cta || null,
+          brand_guidelines: nextBrand.brand_guidelines || null,
+        }),
       });
+      setBrand({ ...nextBrand, ...saved });
+    } else {
+      setBrand(nextBrand);
     }
-    setBrand(nextBrand);
     setWorkspaces((prev) =>
       prev.map((w) =>
         w.id === activeWorkspace.id
@@ -1106,14 +1272,17 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         publishNow,
         createResearchReport,
         markReportReviewed,
+        loadReportSources,
         convertFindingToContent,
         convertFindingToLead,
         createLead,
         updateLeadStage,
         completeLeadFollowUp,
+        generateLeadOutreach,
         approveLeadOutreach,
         syncAnalytics,
         connectIntegration,
+        refreshIntegration,
         disconnectIntegration,
         updateBrandProfile,
       }}

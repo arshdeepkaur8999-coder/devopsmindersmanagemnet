@@ -33,6 +33,7 @@ export default function LeadsCrmPage() {
     createLead,
     updateLeadStage,
     completeLeadFollowUp,
+    generateLeadOutreach,
     approveLeadOutreach,
   } = useWorkspace();
 
@@ -45,15 +46,18 @@ export default function LeadsCrmPage() {
   const [isSavingFollowUp, setIsSavingFollowUp] = useState(false);
   const [isUpdatingStage, setIsUpdatingStage] = useState(false);
   const [confirmOutreachOpen, setConfirmOutreachOpen] = useState(false);
+  const [isDraftingOutreach, setIsDraftingOutreach] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
 
   const [newContact, setNewContact] = useState("");
   const [newCompany, setNewCompany] = useState("");
-  const [newRole, setNewRole] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newWebsite, setNewWebsite] = useState("");
   const [newIndustry, setNewIndustry] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
 
   const filteredLeads = leads.filter((l) => {
     const okStage = stageFilter === "all" || l.status === stageFilter;
@@ -68,53 +72,79 @@ export default function LeadsCrmPage() {
   const selectedLead =
     leads.find((l) => l.id === selectedId) ?? filteredLeads[0] ?? leads[0];
 
-  const handleCreateLead = (e: React.FormEvent) => {
+  const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newContact.trim() || !newCompany.trim() || isCreating) return;
+    setErrorToast(null);
     setIsCreating(true);
-    window.setTimeout(async () => {
+    try {
       await createLead({
         contact_name: newContact.trim(),
         company: newCompany.trim(),
-        role_title: newRole.trim() || "Decision Maker",
+        email: newEmail.trim() || undefined,
+        website: newWebsite.trim() || undefined,
         industry: newIndustry.trim() || undefined,
+        source: "manual",
       });
       setNewContact("");
       setNewCompany("");
-      setNewRole("");
+      setNewEmail("");
+      setNewWebsite("");
       setNewIndustry("");
-      setIsCreating(false);
       setCreateOpen(false);
       setToast("Added new prospect to workspace CRM.");
-    }, 350);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to add lead."
+      );
+    } finally {
+      setIsCreating(false);
+    }
   };
 
-  const handleCompleteFollowUp = (e: React.FormEvent) => {
+  const handleCompleteFollowUp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedLead || !followUpNote.trim() || isSavingFollowUp) return;
+    setErrorToast(null);
     setIsSavingFollowUp(true);
-    window.setTimeout(async () => {
+    try {
       await completeLeadFollowUp(selectedLead.id, followUpNote.trim());
       setFollowUpNote("");
-      setIsSavingFollowUp(false);
       setToast(`Recorded follow-up notes for ${selectedLead.contact_name}.`);
-    }, 400);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to record follow-up."
+      );
+    } finally {
+      setIsSavingFollowUp(false);
+    }
   };
 
-  const handleApproveOutreach = () => {
+  const handleApproveOutreach = async () => {
     if (!selectedLead || isApproving) return;
+    setErrorToast(null);
     setIsApproving(true);
-    window.setTimeout(async () => {
+    try {
       await approveLeadOutreach(selectedLead.id);
-      setIsApproving(false);
       setConfirmOutreachOpen(false);
       setToast(`Outreach draft approved for ${selectedLead.contact_name}.`);
-    }, 400);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to approve outreach."
+      );
+    } finally {
+      setIsApproving(false);
+    }
   };
 
   return (
     <div className="space-y-5">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
+      <ToastBanner
+        message={errorToast}
+        tone="error"
+        onDismiss={() => setErrorToast(null)}
+      />
 
       {/* Filter & Add Lead Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -221,23 +251,33 @@ export default function LeadsCrmPage() {
                     {selectedLead.contact_name}
                   </h2>
                   <p className="text-xs text-slate-copy">
-                    {selectedLead.role_title} at {selectedLead.company}
+                    {selectedLead.role_title
+                      ? `${selectedLead.role_title} at ${selectedLead.company}`
+                      : selectedLead.company}
                   </p>
                 </div>
                 <select
                   aria-label="Lead stage"
                   disabled={isUpdatingStage || !canEdit}
                   value={selectedLead.status}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const nextStage = e.target.value as LeadStage;
+                    setErrorToast(null);
                     setIsUpdatingStage(true);
-                    window.setTimeout(async () => {
+                    try {
                       await updateLeadStage(selectedLead.id, nextStage);
-                      setIsUpdatingStage(false);
                       setToast(
                         `Updated ${selectedLead.contact_name} stage → ${nextStage}.`
                       );
-                    }, 350);
+                    } catch (err) {
+                      setErrorToast(
+                        err instanceof Error
+                          ? err.message
+                          : "Unable to update lead stage."
+                      );
+                    } finally {
+                      setIsUpdatingStage(false);
+                    }
                   }}
                   className="min-h-[36px] px-2.5 rounded-[10px] border border-border-subtle text-xs font-semibold text-forest"
                 >
@@ -254,22 +294,34 @@ export default function LeadsCrmPage() {
                   <span className="font-semibold text-slate-copy uppercase">
                     Source:{" "}
                   </span>
-                  <span className="text-forest">{selectedLead.source}</span>
+                  <span className="text-forest">{selectedLead.source ?? "manual"}</span>
                 </div>
-                <div>
-                  <span className="font-semibold text-slate-copy uppercase">
-                    Verified need:{" "}
-                  </span>
-                  <span className="text-forest">{selectedLead.verified_need}</span>
-                </div>
-                <div>
-                  <span className="font-semibold text-slate-copy uppercase">
-                    Fit rationale:{" "}
-                  </span>
-                  <span className="text-slate-copy">
-                    {selectedLead.fit_rationale}
-                  </span>
-                </div>
+                {selectedLead.email && (
+                  <div>
+                    <span className="font-semibold text-slate-copy uppercase">
+                      Email:{" "}
+                    </span>
+                    <span className="text-forest">{selectedLead.email}</span>
+                  </div>
+                )}
+                {selectedLead.verified_need && (
+                  <div>
+                    <span className="font-semibold text-slate-copy uppercase">
+                      Verified need:{" "}
+                    </span>
+                    <span className="text-forest">{selectedLead.verified_need}</span>
+                  </div>
+                )}
+                {selectedLead.fit_rationale && (
+                  <div>
+                    <span className="font-semibold text-slate-copy uppercase">
+                      Fit rationale:{" "}
+                    </span>
+                    <span className="text-slate-copy">
+                      {selectedLead.fit_rationale}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Outreach Draft */}
@@ -283,18 +335,48 @@ export default function LeadsCrmPage() {
                     tone={selectedLead.outreach_approved ? "success" : "warning"}
                   />
                 </div>
-                <p className="text-xs text-forest leading-relaxed">
-                  {selectedLead.outreach_draft}
+                <p className="text-xs text-forest leading-relaxed whitespace-pre-line">
+                  {selectedLead.outreach_draft || "No outreach draft generated yet."}
                 </p>
-                {canApproveOrPublish && !selectedLead.outreach_approved && (
-                  <Button
-                    size="sm"
-                    onClick={() => setConfirmOutreachOpen(true)}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Approve outreach
-                  </Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={isDraftingOutreach}
+                      loadingText="Drafting..."
+                      onClick={async () => {
+                        setErrorToast(null);
+                        setIsDraftingOutreach(true);
+                        try {
+                          await generateLeadOutreach(selectedLead.id);
+                          setToast(`Generated AI outreach draft for ${selectedLead.contact_name}.`);
+                        } catch (err) {
+                          setErrorToast(
+                            err instanceof Error
+                              ? err.message
+                              : "Unable to generate outreach draft."
+                          );
+                        } finally {
+                          setIsDraftingOutreach(false);
+                        }
+                      }}
+                    >
+                      Generate AI draft
+                    </Button>
+                  )}
+                  {canApproveOrPublish &&
+                    selectedLead.outreach_draft &&
+                    !selectedLead.outreach_approved && (
+                      <Button
+                        size="sm"
+                        onClick={() => setConfirmOutreachOpen(true)}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Approve outreach
+                      </Button>
+                    )}
+                </div>
               </div>
 
               {/* Follow-up Completion */}
@@ -336,17 +418,23 @@ export default function LeadsCrmPage() {
                 <div className="text-xs font-semibold text-slate-copy uppercase">
                   Activity timeline
                 </div>
-                {selectedLead.activities.map((a) => (
-                  <div
-                    key={a.id}
-                    className="text-xs flex justify-between gap-2 py-1"
-                  >
-                    <span className="text-forest">{a.notes}</span>
-                    <span className="text-muted-copy shrink-0">
-                      {a.occurred_at}
-                    </span>
-                  </div>
-                ))}
+                {(selectedLead.activities ?? []).length === 0 ? (
+                  <p className="text-xs text-muted-copy">
+                    No activity recorded for this lead yet.
+                  </p>
+                ) : (
+                  (selectedLead.activities ?? []).map((a) => (
+                    <div
+                      key={a.id}
+                      className="text-xs flex justify-between gap-2 py-1"
+                    >
+                      <span className="text-forest">{a.notes}</span>
+                      <span className="text-muted-copy shrink-0">
+                        {a.occurred_at}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
             </>
           ) : (
@@ -358,7 +446,7 @@ export default function LeadsCrmPage() {
       <SlideDrawer
         open={createOpen}
         title="Add new lead"
-        subtitle="POST /api/v1/leads"
+        subtitle="Add a prospect to your workspace CRM"
         onClose={() => setCreateOpen(false)}
       >
         <form onSubmit={handleCreateLead} className="space-y-4">
@@ -391,15 +479,28 @@ export default function LeadsCrmPage() {
             />
           </div>
           <div>
-            <label htmlFor="nl-role" className="block text-sm font-medium text-forest mb-1">
-              Role / Title
+            <label htmlFor="nl-email" className="block text-sm font-medium text-forest mb-1">
+              Work email
             </label>
             <input
-              id="nl-role"
-              type="text"
-              placeholder="e.g. Head of Operations"
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value)}
+              id="nl-email"
+              type="email"
+              placeholder="e.g. contact@company.com"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+            />
+          </div>
+          <div>
+            <label htmlFor="nl-website" className="block text-sm font-medium text-forest mb-1">
+              Company website
+            </label>
+            <input
+              id="nl-website"
+              type="url"
+              placeholder="https://company.com"
+              value={newWebsite}
+              onChange={(e) => setNewWebsite(e.target.value)}
               className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
             />
           </div>

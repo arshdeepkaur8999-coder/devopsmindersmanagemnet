@@ -239,9 +239,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-hidden="true"
           />
         </div>
-        <div className="text-[11px] text-muted-copy flex items-center justify-between px-1">
-          <span>Plan: {activeWorkspace.plan}</span>
-          <span>{backendMode === "live" ? "FastAPI Live" : "Demo API"}</span>
+        <div className="text-[11px] text-muted-copy flex items-center justify-between gap-2 px-1">
+          <span className="capitalize">Plan: {activeWorkspace.plan}</span>
+          <span className="truncate">{activeWorkspace.timezone}</span>
         </div>
       </div>
     </div>
@@ -357,7 +357,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             {userMenuOpen && (
-              <div className="absolute right-0 top-12 w-60 bg-surface border border-border-subtle rounded-[12px] shadow-lg p-3 space-y-2.5 z-30">
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setUserMenuOpen(false)}
+                  aria-hidden="true"
+                />
+                <div
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setUserMenuOpen(false);
+                  }}
+                  className="absolute right-0 top-12 w-60 bg-surface border border-border-subtle rounded-[12px] shadow-lg p-3 space-y-2.5 z-30"
+                >
                 <div className="pb-2 border-b border-border-subtle">
                   <div className="text-sm font-semibold text-forest truncate">
                     {user?.name ?? "Guest"}
@@ -389,7 +400,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <LogOut className="w-3.5 h-3.5" />
                   Sign out
                 </button>
-              </div>
+                </div>
+              </>
             )}
           </div>
         </header>
@@ -449,9 +461,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 (Owner, Admin, Editor, Viewer).
               </div>
               <div className="p-3.5 rounded-[10px] border border-border-subtle">
-                <strong className="text-forest">FastAPI /api/v1 Ready:</strong>{" "}
-                Set <code className="text-xs">NEXT_PUBLIC_API_BASE_URL</code> to
-                connect directly to your Python FastAPI backend.
+                <strong className="text-forest">Tenant Isolation:</strong>{" "}
+                All content, leads, research, and integrations stay scoped to
+                your active workspace.
               </div>
               <div className="p-3.5 rounded-[10px] border border-border-subtle">
                 <strong className="text-forest">Approval Safety:</strong> AI

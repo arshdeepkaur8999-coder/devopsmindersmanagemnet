@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { KeyRound, Link2, Save, ShieldCheck, Unplug, UserPlus } from "lucide-react";
+import { KeyRound, Link2, Plug, Save, ShieldCheck, Unplug, UserPlus } from "lucide-react";
 import {
   Button,
   Card,
@@ -15,6 +15,8 @@ import type { BrandProfile, IntegrationRecord, WorkspaceRole } from "@/lib/api-t
 
 export default function SettingsPage() {
   const {
+    user,
+    role,
     integrations,
     brand,
     members,
@@ -23,6 +25,7 @@ export default function SettingsPage() {
     activeWorkspace,
     canManageSettings,
     connectIntegration,
+    refreshIntegration,
     disconnectIntegration,
     updateBrandProfile,
     inviteMember,
@@ -33,6 +36,17 @@ export default function SettingsPage() {
     "connections"
   );
   const [brandForm, setBrandForm] = useState<BrandProfile>(brand);
+  const [servicesInput, setServicesInput] = useState(
+    (brand.services ?? []).join(", ")
+  );
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setBrandForm(brand);
+      setServicesInput((brand.services ?? []).join(", "));
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [brand]);
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const [disconnectTarget, setDisconnectTarget] =
     useState<IntegrationRecord | null>(null);
@@ -85,7 +99,11 @@ export default function SettingsPage() {
     setErrorToast(null);
     setIsSavingBrand(true);
     try {
-      await updateBrandProfile(brandForm);
+      const parsedServices = servicesInput
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await updateBrandProfile({ ...brandForm, services: parsedServices });
       setToast("Brand profile saved across workspace.");
     } catch (err) {
       setErrorToast(
@@ -114,6 +132,13 @@ export default function SettingsPage() {
     }
   };
 
+  const userInitials = (user?.name ?? "U")
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
     <div className="space-y-6">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
@@ -123,8 +148,46 @@ export default function SettingsPage() {
         onDismiss={() => setErrorToast(null)}
       />
 
-      {/* Clean 3-Tab Switcher */}
-      <div className="flex flex-wrap gap-2 border-b border-border-subtle pb-3">
+      {/* Responsive Account & Workspace Profile Summary */}
+      <Card className="p-4 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 rounded-full bg-forest text-white font-bold text-base flex items-center justify-center shrink-0">
+              {userInitials}
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-forest truncate">
+                  {user?.name ?? "Workspace Member"}
+                </h2>
+                <StatusBadge
+                  label={
+                    user?.email_verified
+                      ? "Email verified"
+                      : "Email unverified"
+                  }
+                  tone={user?.email_verified ? "success" : "warning"}
+                />
+              </div>
+              <p className="text-xs sm:text-sm text-slate-copy truncate">
+                {user?.email ?? ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <span className="text-xs font-semibold px-3 py-1.5 rounded-[10px] bg-soft-green border border-light-green text-forest capitalize">
+              {activeWorkspace.name} · {role}
+            </span>
+            <span className="text-xs font-medium px-3 py-1.5 rounded-[10px] border border-border-subtle text-slate-copy capitalize">
+              Plan: {activeWorkspace.plan}
+            </span>
+          </div>
+        </div>
+      </Card>
+
+      {/* Responsive Tab Switcher */}
+      <div className="flex items-center gap-2 border-b border-border-subtle pb-3 overflow-x-auto">
         {(
           [
             { id: "connections", label: "Integrations" },
@@ -137,10 +200,13 @@ export default function SettingsPage() {
             key={t.id}
             type="button"
             onClick={() => {
-              if (t.id === "brand") setBrandForm(brand);
+              if (t.id === "brand") {
+                setBrandForm(brand);
+                setServicesInput((brand.services ?? []).join(", "));
+              }
               setTab(t.id);
             }}
-            className={`px-4 py-2 rounded-[10px] text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-4 py-2 rounded-[10px] text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               tab === t.id
                 ? "bg-soft-green text-forest font-semibold border border-light-green"
                 : "text-slate-copy hover:bg-surface hover:text-forest"
@@ -156,13 +222,25 @@ export default function SettingsPage() {
           <Card className="p-4 bg-soft-green/70 border-light-green flex items-start gap-3">
             <ShieldCheck className="w-5 h-5 text-forest shrink-0 mt-0.5" />
             <p className="text-xs text-forest leading-relaxed">
-              <strong>Zero client-side secrets:</strong> OpenAI API keys and
-              social OAuth tokens are stored exclusively in the FastAPI backend
-              secret vault and never exposed to the browser.
+              <strong>Zero client-side secrets:</strong> AI provider keys and
+              social OAuth tokens are stored exclusively in the encrypted backend
+              vault and never exposed to the browser.
             </p>
           </Card>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {integrations.length === 0 ? (
+            <Card className="p-6 sm:p-8 text-center space-y-2">
+              <Plug className="w-6 h-6 text-muted-copy mx-auto" />
+              <p className="text-sm font-semibold text-forest">
+                No integrations configured yet
+              </p>
+              <p className="text-xs text-slate-copy max-w-md mx-auto">
+                Social and analytics providers will appear here as soon as OAuth
+                credentials are enabled on the backend.
+              </p>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {integrations.map((item) => (
               <Card key={item.id} className="p-5 flex flex-col justify-between gap-4">
                 <div className="space-y-1.5">
@@ -206,6 +284,42 @@ export default function SettingsPage() {
                           <Unplug className="w-3.5 h-3.5" />
                           Disconnect
                         </Button>
+                      ) : item.status === "action_required" ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={connectingId === item.id}
+                            loadingText="Refreshing..."
+                            onClick={async () => {
+                              setErrorToast(null);
+                              setConnectingId(item.id);
+                              try {
+                                await refreshIntegration(item.id);
+                                setToast(`Refreshed ${item.display_name} token.`);
+                              } catch (err) {
+                                setErrorToast(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Unable to refresh integration."
+                                );
+                              } finally {
+                                setConnectingId(null);
+                              }
+                            }}
+                          >
+                            Refresh token
+                          </Button>
+                          <Button
+                            size="sm"
+                            loading={connectingId === item.id}
+                            loadingText="Connecting..."
+                            onClick={() => handleOAuthConnect(item)}
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                            Reconnect OAuth
+                          </Button>
+                        </div>
                       ) : (
                         <Button
                           size="sm"
@@ -214,9 +328,7 @@ export default function SettingsPage() {
                           onClick={() => handleOAuthConnect(item)}
                         >
                           <Link2 className="w-3.5 h-3.5" />
-                          {item.status === "action_required"
-                            ? "Reconnect OAuth"
-                            : "Connect"}
+                          Connect
                         </Button>
                       )}
                     </div>
@@ -224,12 +336,13 @@ export default function SettingsPage() {
                 )}
               </Card>
             ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
       {tab === "brand" && (
-        <Card className="p-6 max-w-2xl space-y-5">
+        <Card className="p-4 sm:p-6 w-full max-w-3xl space-y-5">
           <div className="flex items-center gap-3 pb-4 border-b border-border-subtle">
             <div className="w-12 h-12 rounded-[12px] bg-white border border-border-subtle p-1 flex items-center justify-center shrink-0 overflow-hidden">
               <Image
@@ -242,10 +355,10 @@ export default function SettingsPage() {
             </div>
             <div>
               <h2 className="text-base font-semibold text-forest">
-                {brandForm.company_name} Brand Profile
+                {brandForm.company_name ?? activeWorkspace.name} Brand Profile
               </h2>
               <p className="text-xs text-muted-copy">
-                PUT /api/v1/brand-profile
+                Configure voice, audience, and guidelines used for AI drafts
               </p>
             </div>
           </div>
@@ -290,23 +403,33 @@ export default function SettingsPage() {
             </div>
 
             <div>
+              <label htmlFor="bp-website" className="block text-xs font-medium text-forest mb-1">
+                Website URL
+              </label>
+              <input
+                id="bp-website"
+                type="url"
+                disabled={!canManageSettings}
+                placeholder="https://yourcompany.com"
+                value={brandForm.website ?? ""}
+                onChange={(e) =>
+                  setBrandForm({ ...brandForm, website: e.target.value })
+                }
+                className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+              />
+            </div>
+
+            <div>
               <label htmlFor="bp-services" className="block text-xs font-medium text-forest mb-1">
-                Flagship AI solutions (comma-separated)
+                Services &amp; offerings (comma-separated)
               </label>
               <input
                 id="bp-services"
                 type="text"
                 disabled={!canManageSettings}
-                value={brandForm.services.join(", ")}
-                onChange={(e) =>
-                  setBrandForm({
-                    ...brandForm,
-                    services: e.target.value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  })
-                }
+                placeholder="e.g. Conversational AI, Cloud DevOps, AI Search"
+                value={servicesInput}
+                onChange={(e) => setServicesInput(e.target.value)}
                 className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
               />
             </div>
@@ -319,7 +442,7 @@ export default function SettingsPage() {
                 id="bp-audience"
                 rows={2}
                 disabled={!canManageSettings}
-                value={brandForm.audience}
+                value={brandForm.audience ?? ""}
                 onChange={(e) =>
                   setBrandForm({ ...brandForm, audience: e.target.value })
                 }
@@ -335,7 +458,7 @@ export default function SettingsPage() {
                 id="bp-voice"
                 rows={3}
                 disabled={!canManageSettings}
-                value={brandForm.tone}
+                value={brandForm.tone ?? ""}
                 onChange={(e) =>
                   setBrandForm({ ...brandForm, tone: e.target.value })
                 }
@@ -351,11 +474,29 @@ export default function SettingsPage() {
                 id="bp-cta"
                 type="text"
                 disabled={!canManageSettings}
-                value={brandForm.default_cta}
+                placeholder="e.g. Book a Discovery Call"
+                value={brandForm.default_cta ?? ""}
                 onChange={(e) =>
                   setBrandForm({ ...brandForm, default_cta: e.target.value })
                 }
                 className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="bp-guidelines" className="block text-xs font-medium text-forest mb-1">
+                Brand guidelines
+              </label>
+              <textarea
+                id="bp-guidelines"
+                rows={3}
+                disabled={!canManageSettings}
+                placeholder="Messaging rules, prohibited claims, or formatting standards..."
+                value={brandForm.brand_guidelines ?? ""}
+                onChange={(e) =>
+                  setBrandForm({ ...brandForm, brand_guidelines: e.target.value })
+                }
+                className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest"
               />
             </div>
 
@@ -379,7 +520,7 @@ export default function SettingsPage() {
               {members.map((m) => (
                 <div
                   key={m.id}
-                  className="p-3.5 rounded-[10px] border border-border-subtle flex items-center justify-between gap-2"
+                  className="p-3.5 rounded-[10px] border border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-forest truncate">
@@ -492,69 +633,43 @@ export default function SettingsPage() {
       )}
 
       {tab === "plan" && (
-        <Card className="p-6 max-w-2xl space-y-5">
+        <Card className="p-4 sm:p-6 w-full max-w-3xl space-y-5">
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-border-subtle">
             <div>
-              <h2 className="text-lg font-semibold text-forest">
+              <h2 className="text-lg font-semibold text-forest capitalize">
                 {activeWorkspace.name} · {activeWorkspace.plan} Plan
               </h2>
               <p className="text-xs text-slate-copy mt-0.5">
-                Multi-tenant workspace quota &amp; monthly usage limits
+                Live workspace usage across connected modules
               </p>
             </div>
             <StatusBadge label="Active" tone="success" />
           </div>
 
-          <div className="space-y-4 text-sm">
-            <div className="space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-slate-copy">AI Content Drafts</span>
-                <span className="font-semibold text-forest">
-                  {contentItems.filter((c) => c.ai_generated).length} / 50
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-soft-green overflow-hidden">
-                <div
-                  className="h-full bg-forest rounded-full"
-                  style={{
-                    width: `${Math.min(100, contentItems.filter((c) => c.ai_generated).length * 2)}%`,
-                  }}
-                />
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <div className="p-4 rounded-[10px] border border-border-subtle bg-offwhite/50 flex items-center justify-between">
+              <span className="text-slate-copy">Total Content Drafts</span>
+              <span className="font-semibold text-forest">
+                {contentItems.length}
+              </span>
             </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-slate-copy">Market Research Jobs</span>
-                <span className="font-semibold text-forest">
-                  {researchReports.length} / 20
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-soft-green overflow-hidden">
-                <div
-                  className="h-full bg-forest rounded-full"
-                  style={{
-                    width: `${Math.min(100, researchReports.length * 5)}%`,
-                  }}
-                />
-              </div>
+            <div className="p-4 rounded-[10px] border border-border-subtle bg-offwhite/50 flex items-center justify-between">
+              <span className="text-slate-copy">AI Generated Drafts</span>
+              <span className="font-semibold text-forest">
+                {contentItems.filter((c) => c.ai_generated).length}
+              </span>
             </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-slate-copy">Workspace Team Seats</span>
-                <span className="font-semibold text-forest">
-                  {members.length} / 5
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-soft-green overflow-hidden">
-                <div
-                  className="h-full bg-forest rounded-full"
-                  style={{
-                    width: `${Math.min(100, members.length * 20)}%`,
-                  }}
-                />
-              </div>
+            <div className="p-4 rounded-[10px] border border-border-subtle bg-offwhite/50 flex items-center justify-between">
+              <span className="text-slate-copy">Market Research Reports</span>
+              <span className="font-semibold text-forest">
+                {researchReports.length}
+              </span>
+            </div>
+            <div className="p-4 rounded-[10px] border border-border-subtle bg-offwhite/50 flex items-center justify-between">
+              <span className="text-slate-copy">Workspace Team Members</span>
+              <span className="font-semibold text-forest">
+                {members.length}
+              </span>
             </div>
           </div>
         </Card>

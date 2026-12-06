@@ -31,6 +31,8 @@ export default function MarketResearchPage() {
     researchReports,
     canEdit,
     createResearchReport,
+    markReportReviewed,
+    loadReportSources,
     convertFindingToContent,
     convertFindingToLead,
   } = useWorkspace();
@@ -48,7 +50,9 @@ export default function MarketResearchPage() {
     null | { target: "lead" | "content"; text: string; publisher: string }
   >(null);
   const [isConverting, setIsConverting] = useState(false);
+  const [isMarkingReviewed, setIsMarkingReviewed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
   const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
@@ -60,11 +64,19 @@ export default function MarketResearchPage() {
   const activeReport =
     researchReports.find((b) => b.id === selectedId) ?? researchReports[0];
 
+  useEffect(() => {
+    if (activeReport && activeReport.sources === undefined) {
+      void loadReportSources(activeReport.id).catch(() => {});
+    }
+  }, [activeReport, loadReportSources]);
+
   const handleRunResearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isResearching || !canEdit) return;
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
+    setErrorToast(null);
+    setToast(null);
     setIsResearching(true);
     setResearchStep(0);
 
@@ -72,30 +84,39 @@ export default function MarketResearchPage() {
     const t2 = window.setTimeout(() => setResearchStep(2), 900);
     timersRef.current.push(t1, t2);
 
-    const created = await createResearchReport({
-      topic: topic.trim(),
-      market: market.trim(),
-      time_window_days: timeWindowDays,
-    });
+    try {
+      const created = await createResearchReport({
+        topic: topic.trim(),
+        market: market.trim(),
+        time_window_days: timeWindowDays,
+      });
 
-    const t3 = window.setTimeout(() => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
       setSelectedId(created.id);
       setMarket("");
       setTimeWindowDays(90);
       setTopic("");
-      setIsResearching(false);
       setToast(`Saved research report for "${created.market}".`);
-    }, 1350);
-
-    timersRef.current.push(t3);
+    } catch (err) {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to run market research."
+      );
+    } finally {
+      setIsResearching(false);
+    }
   };
 
-  const handleConfirmConvert = () => {
+  const handleConfirmConvert = async () => {
     if (!confirmConvert || !activeReport || isConverting) return;
+    setErrorToast(null);
     setIsConverting(true);
-    const t = window.setTimeout(async () => {
+    try {
       if (confirmConvert.target === "lead") {
         await convertFindingToLead(
+          activeReport.id,
           confirmConvert.text,
           confirmConvert.publisher,
           activeReport.market
@@ -103,15 +124,20 @@ export default function MarketResearchPage() {
         setToast("Created new prospect in Leads & CRM.");
       } else {
         await convertFindingToContent(
+          activeReport.id,
           confirmConvert.text,
           confirmConvert.publisher
         );
         setToast("Created new Draft in Content Studio.");
       }
-      setIsConverting(false);
       setConfirmConvert(null);
-    }, 400);
-    timersRef.current.push(t);
+    } catch (err) {
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to convert finding."
+      );
+    } finally {
+      setIsConverting(false);
+    }
   };
 
   const progressPct = Math.round(
@@ -121,6 +147,11 @@ export default function MarketResearchPage() {
   return (
     <div className="space-y-6">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
+      <ToastBanner
+        message={errorToast}
+        tone="error"
+        onDismiss={() => setErrorToast(null)}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: New Research Form + Saved Reports */}
@@ -193,7 +224,7 @@ export default function MarketResearchPage() {
                 }`}
               >
                 <p className="text-sm font-semibold text-forest line-clamp-1">
-                  {b.topic}
+                  {b.query ?? b.topic ?? b.market}
                 </p>
                 <p className="text-xs text-muted-copy mt-0.5">
                   {b.market} · {b.created_at}
@@ -249,12 +280,46 @@ export default function MarketResearchPage() {
                     <h2 className="text-lg font-semibold text-forest">
                       {activeReport.market}
                     </h2>
-                    <StatusBadge
-                      label={`${activeReport.sources.length} sources`}
-                      tone="success"
-                    />
+                    <div className="flex items-center gap-2">
+                      <StatusBadge
+                        label={`${activeReport.source_count ?? (activeReport.sources ?? []).length} sources`}
+                        tone="success"
+                      />
+                      {activeReport.reviewed_at ? (
+                        <StatusBadge label="Reviewed" tone="success" />
+                      ) : (
+                        canEdit && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={isMarkingReviewed}
+                            loadingText="Saving..."
+                            onClick={async () => {
+                              setErrorToast(null);
+                              setIsMarkingReviewed(true);
+                              try {
+                                await markReportReviewed(activeReport.id);
+                                setToast("Report marked as reviewed.");
+                              } catch (err) {
+                                setErrorToast(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Unable to mark reviewed."
+                                );
+                              } finally {
+                                setIsMarkingReviewed(false);
+                              }
+                            }}
+                          >
+                            Mark reviewed
+                          </Button>
+                        )
+                      )}
+                    </div>
                   </div>
-                  <p className="text-sm text-slate-copy">{activeReport.summary}</p>
+                  <p className="text-sm text-slate-copy">
+                    {activeReport.analysis?.summary ?? activeReport.summary ?? "Report queued or summary pending."}
+                  </p>
                 </Card>
 
                 <Card className="p-5 sm:p-6 space-y-3">
@@ -262,7 +327,12 @@ export default function MarketResearchPage() {
                     <BookOpen className="w-4 h-4" />
                     Verified sourced facts
                   </h3>
-                  {activeReport.sources.map((ev) => (
+                  {(activeReport.sources ?? []).length === 0 ? (
+                    <p className="text-xs text-muted-copy">
+                      No sourced evidence attached yet.
+                    </p>
+                  ) : (
+                    (activeReport.sources ?? []).map((ev) => (
                     <div
                       key={ev.id}
                       className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/50 space-y-2"
@@ -334,7 +404,8 @@ export default function MarketResearchPage() {
                         )}
                       </div>
                     </div>
-                  ))}
+                    ))
+                  )}
                 </Card>
 
                 <Card className="p-5 sm:p-6 space-y-3 bg-soft-green/40 border-light-green">
@@ -346,7 +417,11 @@ export default function MarketResearchPage() {
                     <StatusBadge label="AI Suggestion" tone="warning" />
                   </div>
                   <ul className="space-y-2">
-                    {activeReport.ai_recommendations.map((rec, idx) => (
+                    {(
+                      activeReport.ai_recommendations ??
+                      activeReport.analysis?.findings?.map((f) => f.claim) ??
+                      []
+                    ).map((rec, idx) => (
                       <li
                         key={idx}
                         className="p-3.5 rounded-[10px] bg-surface border border-border-subtle text-sm text-forest"

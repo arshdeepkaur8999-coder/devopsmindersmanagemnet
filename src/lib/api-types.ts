@@ -136,33 +136,58 @@ export type ContentStatus =
 
 export interface ContentItem {
   id: string;
-  workspace_id: string;
+  workspace_id?: string;
   title: string;
-  topic: string;
-  audience: string;
+  topic?: string;
+  audience?: string;
   platform: Platform;
   format: ContentFormat;
-  tone: string;
-  call_to_action: string | null;
+  tone?: string;
+  call_to_action?: string | null;
   body: string;
   status: ContentStatus;
   ai_generated: boolean;
   requires_review: boolean;
+  metadata?: Record<string, unknown> | null;
+  creator_id?: string | null;
   reviewer_comment?: string | null;
   scheduled_at?: string | null;
   published_at?: string | null;
+  integration_id?: string | null;
+  publish_error_code?: string | null;
+  publish_error_message?: string | null;
   failure_reason?: string | null;
   author_name?: string;
+  created_at?: string;
   updated_at: string;
+  versions?: {
+    version_number: number;
+    title_snapshot: string;
+    body_snapshot: string;
+    editor_id: string;
+    created_at: string;
+  }[];
+  approvals?: {
+    id: string;
+    status: string;
+    submitted_by: string;
+    reviewed_by?: string | null;
+    comment?: string | null;
+    version_number: number;
+    created_at: string;
+    reviewed_at?: string | null;
+  }[];
 }
 
 export interface CalendarItem {
   id: string;
-  content_id: string;
+  content_id?: string;
   title: string;
   platform: Platform;
+  format?: ContentFormat;
   status: ContentStatus;
   scheduled_at: string;
+  published_at?: string | null;
   integration_id?: string | null;
 }
 
@@ -212,21 +237,30 @@ export interface ReportAccepted {
 
 export interface ResearchReport {
   id: string;
-  workspace_id: string;
-  topic: string;
+  workspace_id?: string;
+  topic?: string;
+  query?: string;
   market: string;
   time_window_days?: number;
   constraints?: string | null;
   status: "queued" | "running" | "completed" | "failed";
-  summary: string;
+  error_code?: string | null;
+  source_count?: number;
+  summary?: string;
   analysis?: {
-    findings?: string[];
+    ai_generated?: boolean;
+    status?: string;
+    summary?: string;
+    findings?: { claim: string; source_ids?: string[] }[];
     recommendations?: string[];
-  };
-  sources: ResearchSource[];
-  ai_recommendations: string[];
+    model?: string;
+  } | null;
+  sources?: ResearchSource[];
+  ai_recommendations?: string[];
   reviewed_at?: string | null;
+  reviewed_by?: string | null;
   created_at: string;
+  completed_at?: string | null;
 }
 
 export interface ContentBriefRequest {
@@ -265,28 +299,37 @@ export interface LeadActivity {
 
 export interface LeadRecord {
   id: string;
-  workspace_id: string;
+  workspace_id?: string;
   contact_name: string;
   company: string;
-  role_title: string;
+  email?: string | null;
+  role_title?: string | null;
   website?: string | null;
   industry?: string | null;
-  source: string;
-  verified_need: string;
-  fit_rationale: string;
-  owner_name: string;
+  source?: string | null;
+  verified_need?: string | null;
+  fit_rationale?: string | null;
+  owner_id?: string | null;
+  owner_name?: string | null;
+  research_report_id?: string | null;
   status: LeadStage;
   next_follow_up_at: string | null;
-  overdue: boolean;
-  outreach_draft: string;
-  outreach_approved: boolean;
-  activities: LeadActivity[];
+  overdue?: boolean;
+  outreach_draft?: string | null;
+  outreach_approved?: boolean;
+  activities?: LeadActivity[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface OutreachDraftOut {
-  lead_id?: string;
-  outreach_draft: string;
-  outreach_approved: boolean;
+  activity?: LeadActivity;
+  subject?: string;
+  body?: string;
+  status?: string;
+  ai_generated?: boolean;
+  requires_review?: boolean;
+  lead?: LeadRecord;
 }
 
 export interface DashboardSummary {
@@ -356,17 +399,25 @@ export type IntegrationStatus = "connected" | "action_required" | "disconnected"
 export interface IntegrationRecord {
   id: string;
   provider: string;
+  account_id?: string | null;
   display_name: string;
   category?: "Social" | "Analytics & CRM" | "AI Provider";
   status: IntegrationStatus;
+  status_reason?: string | null;
+  expires_at?: string | null;
+  capabilities?: string[];
   account_label?: string | null;
   scopes: string[];
   connect_endpoint?: string;
+  created_at?: string;
 }
 
 export interface ProviderInfo {
   provider: string;
   display_name: string;
+  capabilities?: string[];
+  platforms?: string[];
+  connectable?: boolean;
   category?: "Social" | "Analytics & CRM" | "AI Provider";
   available?: boolean;
 }
@@ -377,15 +428,17 @@ export interface IntegrationList {
 }
 
 export interface BrandProfile {
+  id?: string | null;
   workspace_id?: string;
   company_name?: string;
   tagline?: string;
   logo_asset_id?: string | null;
-  website: string;
+  website: string | null;
   services: string[];
-  audience: string;
-  tone: string;
-  default_cta: string;
+  audience: string | null;
+  tone: string | null;
+  default_cta: string | null;
   brand_guidelines?: string | null;
   timezone?: string;
+  updated_at?: string | null;
 }
