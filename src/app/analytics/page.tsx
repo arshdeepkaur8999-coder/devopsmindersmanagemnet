@@ -20,6 +20,7 @@ export default function AnalyticsPage() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
 
   const mult = RANGE_MULT[dateRange];
   const connected = analyticsProviders.filter((p) => p.connected);
@@ -68,6 +69,11 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
+      <ToastBanner
+        message={errorToast}
+        tone="error"
+        onDismiss={() => setErrorToast(null)}
+      />
 
       {/* Date Range & Export Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -89,14 +95,22 @@ export default function AnalyticsPage() {
             variant="secondary"
             loading={isSyncing}
             loadingText="Syncing..."
-            onClick={() => {
+            onClick={async () => {
               if (isSyncing) return;
+              setErrorToast(null);
               setIsSyncing(true);
-              window.setTimeout(async () => {
+              try {
                 await syncAnalytics();
+                setToast("Synced analytics snapshots for connected providers.");
+              } catch (err) {
+                setErrorToast(
+                  err instanceof Error
+                    ? err.message
+                    : "Unable to sync analytics."
+                );
+              } finally {
                 setIsSyncing(false);
-                setToast("Queued analytics sync for connected providers.");
-              }, 450);
+              }
             }}
           >
             <RefreshCw className="w-4 h-4" />

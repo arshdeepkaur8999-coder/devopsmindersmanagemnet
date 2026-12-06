@@ -52,7 +52,9 @@ export default function PublishingCalendarPage() {
     null | { type: "reschedule" } | { type: "retry" } | { type: "cancel" }
   >(null);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [isPublishingNow, setIsPublishingNow] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
 
   const filteredItems = calendarItems.filter((p) => {
     const okPlat = platformFilter === "all" || p.platform === platformFilter;
@@ -70,14 +72,15 @@ export default function PublishingCalendarPage() {
     setNewTime(t?.slice(0, 5) || "10:30");
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!liveSelected || !confirmAction || isConfirming) return;
+    setErrorToast(null);
     setIsConfirming(true);
-    window.setTimeout(async () => {
+    try {
       if (confirmAction.type === "reschedule") {
         await scheduleContent(liveSelected.id, `${newDate}T${newTime}`);
         setToast(
-          `Rescheduled "${liveSelected.title}" to ${newDate} at ${newTime} (${brand.timezone}).`
+          `Scheduled "${liveSelected.title}" for ${newDate} at ${newTime}.`
         );
       } else if (confirmAction.type === "cancel") {
         await cancelSchedule(liveSelected.id);
@@ -86,14 +89,25 @@ export default function PublishingCalendarPage() {
         await scheduleContent(liveSelected.id, `${newDate}T${newTime}`);
         setToast(`Safe retry queued for "${liveSelected.title}".`);
       }
-      setIsConfirming(false);
       setConfirmAction(null);
-    }, 400);
+    } catch (err) {
+      setConfirmAction(null);
+      setErrorToast(
+        err instanceof Error ? err.message : "Unable to update schedule."
+      );
+    } finally {
+      setIsConfirming(false);
+    }
   };
 
   return (
     <div className="space-y-5">
       <ToastBanner message={toast} onDismiss={() => setToast(null)} />
+      <ToastBanner
+        message={errorToast}
+        tone="error"
+        onDismiss={() => setErrorToast(null)}
+      />
 
       {/* Clean Filters & Timezone Bar */}
       <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
@@ -257,9 +271,23 @@ export default function PublishingCalendarPage() {
                       size="sm"
                       variant="secondary"
                       className="w-full"
+                      loading={isPublishingNow}
+                      loadingText="Publishing..."
                       onClick={async () => {
-                        await publishNow(liveSelected.id);
-                        setToast(`Published "${liveSelected.title}".`);
+                        setErrorToast(null);
+                        setIsPublishingNow(true);
+                        try {
+                          await publishNow(liveSelected.id);
+                          setToast(`Queued "${liveSelected.title}" for publishing.`);
+                        } catch (err) {
+                          setErrorToast(
+                            err instanceof Error
+                              ? err.message
+                              : "Unable to publish post."
+                          );
+                        } finally {
+                          setIsPublishingNow(false);
+                        }
                       }}
                     >
                       Publish now
