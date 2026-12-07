@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowUpRight,
   Inbox,
   Loader2,
   ShieldAlert,
@@ -111,12 +112,14 @@ export function KpiCard({
   label,
   value,
   caption = "Current workspace",
+  icon,
   href,
   onClick,
 }: {
   label: string;
   value: string;
   caption?: string;
+  icon?: React.ReactNode;
   href?: string;
   onClick?: () => void;
 }) {
@@ -128,8 +131,10 @@ export function KpiCard({
         </span>
         <span
           aria-hidden="true"
-          className="w-7 h-7 rounded-[8px] bg-[#F2F7D9] border border-[#E5EEBE] shrink-0"
-        />
+          className="w-8 h-8 rounded-[9px] bg-[#EEF5D4] border border-[#DCE8B4] text-forest flex items-center justify-center shrink-0"
+        >
+          {icon ?? <ArrowUpRight className="w-3.5 h-3.5 text-forest/75" />}
+        </span>
       </div>
       <div>
         <div className="text-[30px] sm:text-[34px] font-bold tracking-tight text-forest leading-tight break-words">

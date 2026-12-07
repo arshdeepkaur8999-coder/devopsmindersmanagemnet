@@ -1,4 +1,4 @@
-# DevOpsMinders GrowthOS AI — Multi-Tenant SaaS Frontend (MVP v1.0)
+ cd devopsmindersmanagemnet && npx vercel --prod --yes.    # DevOpsMinders GrowthOS AI — Multi-Tenant SaaS Frontend (MVP v1.0)
 
 Multi-tenant SaaS frontend for **DevOpsMinders GrowthOS AI**, built with **Next.js (App Router)**, **React**, **TypeScript**, and **Tailwind CSS** (Light Theme) and aligned with the **Python FastAPI `/api/v1`** backend specification.
 

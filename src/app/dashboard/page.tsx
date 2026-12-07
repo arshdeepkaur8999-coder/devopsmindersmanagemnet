@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  Calendar,
   CheckCircle2,
   Clock,
   FileText,
@@ -12,11 +13,24 @@ import {
   Search,
   Sparkles,
   UserPlus,
+  Users,
 } from "lucide-react";
 import { Button, Card, KpiCard, StatusBadge } from "@/components/ui/Primitives";
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
+
+function formatTimestamp(raw?: string | null) {
+  if (!raw) return "";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function DashboardPage() {
   const {
@@ -131,24 +145,28 @@ export default function DashboardPage() {
           label="Drafts & awaiting review"
           value={pad2(draftsCount)}
           caption="Content waiting for approval"
+          icon={<FileText className="w-4 h-4 text-forest" />}
           href="/content"
         />
         <KpiCard
           label="Scheduled posts"
           value={pad2(scheduledCount)}
           caption={socialStatus}
+          icon={<Calendar className="w-4 h-4 text-forest" />}
           href="/calendar"
         />
         <KpiCard
           label="Qualified leads"
           value={pad2(qualifiedLeadsCount)}
           caption={`${totalLeadsCount} total leads in pipeline`}
+          icon={<Users className="w-4 h-4 text-forest" />}
           href="/leads"
         />
         <KpiCard
           label="Follow-ups due"
           value={pad2(overdueLeadsCount)}
           caption="Leads needing outreach today"
+          icon={<Clock className="w-4 h-4 text-forest" />}
           href="/leads"
         />
       </section>
@@ -281,7 +299,7 @@ export default function DashboardPage() {
                     </span>
                   </div>
                   <p className="text-xs text-muted-copy mt-1">
-                    {draft.platform} · Updated {draft.updated_at}
+                    {draft.platform} · Updated {formatTimestamp(draft.updated_at)}
                   </p>
                 </div>
                 <Link href="/content">

@@ -55,6 +55,7 @@ export default function LeadsCrmPage() {
   const [newWebsite, setNewWebsite] = useState("");
   const [newIndustry, setNewIndustry] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const [toast, setToast] = useState<string | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
@@ -64,7 +65,7 @@ export default function LeadsCrmPage() {
     const q = searchQuery.trim().toLowerCase();
     const okSearch =
       !q ||
-      l.contact_name.toLowerCase().includes(q) ||
+      (l.contact_name ?? "").toLowerCase().includes(q) ||
       l.company.toLowerCase().includes(q) ||
       (l.industry ?? "").toLowerCase().includes(q);
     return okStage && okSearch;
@@ -76,6 +77,7 @@ export default function LeadsCrmPage() {
     e.preventDefault();
     if (!newContact.trim() || !newCompany.trim() || isCreating) return;
     setErrorToast(null);
+    setCreateError(null);
     setIsCreating(true);
     try {
       await createLead({
@@ -94,9 +96,9 @@ export default function LeadsCrmPage() {
       setCreateOpen(false);
       setToast("Added new prospect to workspace CRM.");
     } catch (err) {
-      setErrorToast(
-        err instanceof Error ? err.message : "Unable to add lead."
-      );
+      const msg = err instanceof Error ? err.message : "Unable to add lead.";
+      setCreateError(msg);
+      setErrorToast(msg);
     } finally {
       setIsCreating(false);
     }
@@ -447,9 +449,17 @@ export default function LeadsCrmPage() {
         open={createOpen}
         title="Add new lead"
         subtitle="Add a prospect to your workspace CRM"
-        onClose={() => setCreateOpen(false)}
+        onClose={() => {
+          setCreateOpen(false);
+          setCreateError(null);
+        }}
       >
         <form onSubmit={handleCreateLead} className="space-y-4">
+          {createError && (
+            <div className="p-3 rounded-[10px] bg-[#FDECEC] border border-[#F4C2C2] text-xs font-medium text-[#9E2A2B]">
+              {createError}
+            </div>
+          )}
           <div>
             <label htmlFor="nl-name" className="block text-sm font-medium text-forest mb-1">
               Contact name

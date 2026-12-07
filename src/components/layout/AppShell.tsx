@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronsUpDown, Loader2, LogOut, Menu, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Primitives";
+import { GrowthOSChatbot } from "@/components/chat/GrowthOSChatbot";
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 const NAV_ITEMS = [
@@ -641,6 +642,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+      <GrowthOSChatbot />
     </div>
   );
 }

@@ -468,6 +468,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       timezone: target.timezone,
     }));
     if (isLiveBackendConfigured()) {
+      setMembers([]);
+      setContentItems([]);
+      setResearchReports([]);
+      setLeads([]);
+      setIntegrations([]);
+      setActivity([]);
+      setDashboardSummary(null);
+      setDashboardPriorities([]);
       void hydrateLiveWorkspaceData(workspaceId);
     }
     logActivity(`Switched workspace to ${target.name} (${target.role})`, "settings");
@@ -656,10 +664,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const found = contentItems.find((c) => c.id === id);
     if (!found) return;
     if (isLiveBackendConfigured()) {
-      await apiRequest(`/content/${id}`, {
+      const updated = await apiRequest<ContentItem>(`/content/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ title: found.title, body: found.body }),
       });
+      if (updated && updated.id) {
+        updateContentItem(id, updated);
+      }
     }
     logActivity(`Saved edits to "${found.title}"`, "content");
   };
@@ -668,9 +679,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const found = contentItems.find((c) => c.id === id);
     if (!found) return;
     if (isLiveBackendConfigured()) {
-      await apiRequest(`/content/${id}/submit-for-approval`, { method: "POST" });
+      const updated = await apiRequest<ContentItem>(
+        `/content/${id}/submit-for-approval`,
+        { method: "POST" }
+      );
+      if (updated && updated.id) {
+        updateContentItem(id, updated);
+      } else {
+        updateContentItem(id, { status: "awaiting_approval" });
+      }
+    } else {
+      updateContentItem(id, { status: "awaiting_approval" });
     }
-    updateContentItem(id, { status: "awaiting_approval" });
     logActivity(`Submitted "${found.title}" for approval`, "content");
   };
 
@@ -678,12 +698,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const found = contentItems.find((c) => c.id === id);
     if (!found) return;
     if (isLiveBackendConfigured()) {
-      await apiRequest(`/content/${id}/approve`, {
+      const updated = await apiRequest<ContentItem>(`/content/${id}/approve`, {
         method: "POST",
         body: JSON.stringify({}),
       });
+      if (updated && updated.id) {
+        updateContentItem(id, updated);
+      } else {
+        updateContentItem(id, { status: "approved", reviewer_comment: null });
+      }
+    } else {
+      updateContentItem(id, { status: "approved", reviewer_comment: null });
     }
-    updateContentItem(id, { status: "approved", reviewer_comment: null });
     logActivity(`Approved "${found.title}"`, "content");
   };
 
@@ -691,12 +717,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const found = contentItems.find((c) => c.id === id);
     if (!found) return;
     if (isLiveBackendConfigured()) {
-      await apiRequest(`/content/${id}/reject`, {
+      const updated = await apiRequest<ContentItem>(`/content/${id}/reject`, {
         method: "POST",
         body: JSON.stringify({ comment }),
       });
+      if (updated && updated.id) {
+        updateContentItem(id, updated);
+      } else {
+        updateContentItem(id, { status: "draft", reviewer_comment: comment });
+      }
+    } else {
+      updateContentItem(id, { status: "draft", reviewer_comment: comment });
     }
-    updateContentItem(id, { status: "draft", reviewer_comment: comment });
     logActivity(`Returned "${found.title}" to draft with reviewer feedback`, "content");
   };
 

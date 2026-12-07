@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { KeyRound, Link2, Plug, Save, ShieldCheck, Unplug, UserPlus } from "lucide-react";
+import { KeyRound, Link2, Pencil, Plug, Save, ShieldCheck, Unplug, UserPlus } from "lucide-react";
 import {
   Button,
   Card,
@@ -52,6 +52,7 @@ export default function SettingsPage() {
     useState<IntegrationRecord | null>(null);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [isSavingBrand, setIsSavingBrand] = useState(false);
+  const [isEditingBrand, setIsEditingBrand] = useState(false);
 
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>("editor");
@@ -104,6 +105,7 @@ export default function SettingsPage() {
         .map((s) => s.trim())
         .filter(Boolean);
       await updateBrandProfile({ ...brandForm, services: parsedServices });
+      setIsEditingBrand(false);
       setToast("Brand profile saved across workspace.");
     } catch (err) {
       setErrorToast(
@@ -343,26 +345,128 @@ export default function SettingsPage() {
 
       {tab === "brand" && (
         <Card className="p-4 sm:p-6 w-full max-w-3xl space-y-5">
-          <div className="flex items-center gap-3 pb-4 border-b border-border-subtle">
-            <div className="w-12 h-12 rounded-[12px] bg-white border border-border-subtle p-1 flex items-center justify-center shrink-0 overflow-hidden">
-              <Image
-                src="/devopsminders-logo.jpg"
-                alt={`${brandForm.company_name} logo`}
-                width={40}
-                height={40}
-                className="w-full h-full object-contain rounded-[8px]"
-              />
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border-subtle">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-[12px] bg-white border border-border-subtle p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                <Image
+                  src="/devopsminders-logo.jpg"
+                  alt={`${brandForm.company_name} logo`}
+                  width={40}
+                  height={40}
+                  className="w-full h-full object-contain rounded-[8px]"
+                />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-forest">
+                  {brandForm.company_name ?? activeWorkspace.name} Brand Profile
+                </h2>
+                <p className="text-xs text-muted-copy">
+                  Configure voice, audience, and guidelines used for AI drafts
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-semibold text-forest">
-                {brandForm.company_name ?? activeWorkspace.name} Brand Profile
-              </h2>
-              <p className="text-xs text-muted-copy">
-                Configure voice, audience, and guidelines used for AI drafts
-              </p>
-            </div>
+            {canManageSettings && !isEditingBrand && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsEditingBrand(true)}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                Edit profile
+              </Button>
+            )}
           </div>
 
+          {!isEditingBrand ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/60">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+                    Company name
+                  </p>
+                  <p className="text-sm font-semibold text-forest mt-1">
+                    {brand.company_name || activeWorkspace.name}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/60">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+                    Workspace timezone
+                  </p>
+                  <p className="text-sm font-semibold text-forest mt-1">
+                    {brand.timezone || activeWorkspace.timezone}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/60">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+                  Website URL
+                </p>
+                <p className="text-sm text-forest mt-1 break-all">
+                  {brand.website || "Not set"}
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/60">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy mb-1.5">
+                  Services & offerings
+                </p>
+                {brand.services && brand.services.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {brand.services.map((srv, i) => (
+                      <span
+                        key={`${srv}-${i}`}
+                        className="px-2.5 py-1 rounded-full bg-surface border border-border-subtle text-xs font-medium text-forest"
+                      >
+                        {srv}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-copy">Not set</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/60">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+                    Target audience
+                  </p>
+                  <p className="text-sm text-forest mt-1 whitespace-pre-line">
+                    {brand.audience || "Not set"}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/60">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+                    Voice & tone
+                  </p>
+                  <p className="text-sm text-forest mt-1 whitespace-pre-line">
+                    {brand.tone || "Not set"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/60">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+                    Default call-to-action
+                  </p>
+                  <p className="text-sm text-forest mt-1">
+                    {brand.default_cta || "Not set"}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/60">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+                    Brand guidelines
+                  </p>
+                  <p className="text-sm text-forest mt-1 whitespace-pre-line">
+                    {brand.brand_guidelines || "Not set"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
           <form onSubmit={handleSaveBrand} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -501,12 +605,27 @@ export default function SettingsPage() {
             </div>
 
             {canManageSettings && (
-              <Button type="submit" loading={isSavingBrand} loadingText="Saving...">
-                <Save className="w-4 h-4" />
-                Save brand profile
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" loading={isSavingBrand} loadingText="Saving...">
+                  <Save className="w-4 h-4" />
+                  Save brand profile
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isSavingBrand}
+                  onClick={() => {
+                    setBrandForm(brand);
+                    setServicesInput((brand.services ?? []).join(", "));
+                    setIsEditingBrand(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
             )}
           </form>
+          )}
         </Card>
       )}
 

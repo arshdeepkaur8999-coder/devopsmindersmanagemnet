@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  Calendar,
   CheckCircle2,
   Copy,
   Loader2,
   Lock,
+  Pencil,
   Plus,
   RotateCcw,
   Save,
@@ -35,6 +38,18 @@ const STATUS_TONE: Record<
   failed: "error",
 };
 
+function formatTimestamp(raw?: string | null) {
+  if (!raw) return "";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 const GENERATION_STEPS = [
   "Validating brief & loading workspace brand profile...",
   "Calling backend AI service adapter...",
@@ -59,8 +74,10 @@ export default function ContentStudioPage() {
   } = useWorkspace();
 
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [platformFilter, setPlatformFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(contentItems[0]?.id ?? "");
+  const [isEditingPost, setIsEditingPost] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualTitle, setManualTitle] = useState("");
@@ -91,12 +108,13 @@ export default function ContentStudioPage() {
 
   const filteredItems = contentItems.filter((c) => {
     const okStatus = statusFilter === "all" || c.status === statusFilter;
+    const okPlatform = platformFilter === "all" || c.platform === platformFilter;
     const q = searchQuery.trim().toLowerCase();
     const okSearch =
       !q ||
       c.title.toLowerCase().includes(q) ||
       (c.topic?.toLowerCase().includes(q) ?? false);
-    return okStatus && okSearch;
+    return okStatus && okPlatform && okSearch;
   });
   const activeDraft =
     contentItems.find((d) => d.id === selectedId) ?? filteredItems[0] ?? contentItems[0];
@@ -172,6 +190,7 @@ export default function ContentStudioPage() {
     setBusyAction("save");
     try {
       await saveContentItem(activeDraft.id);
+      setIsEditingPost(false);
       setToast(`Saved edits to "${activeDraft.title}".`);
     } catch (err) {
       setErrorToast(
@@ -204,7 +223,8 @@ export default function ContentStudioPage() {
     setBusyAction("approve");
     try {
       await approveContent(activeDraft.id);
-      setToast("Content approved. Publish is now unlocked.");
+      setIsEditingPost(false);
+      setToast("Content approved. Ready to schedule or publish.");
     } catch (err) {
       setErrorToast(
         err instanceof Error ? err.message : "Unable to approve content."
@@ -255,13 +275,13 @@ export default function ContentStudioPage() {
     setBusyAction("publish");
     try {
       await publishNow(activeDraft.id);
-      setConfirmPublishOpen(false);
       setToast(`Published "${activeDraft.title}" to ${activeDraft.platform}.`);
     } catch (err) {
       setErrorToast(
         err instanceof Error ? err.message : "Unable to publish content."
       );
     } finally {
+      setConfirmPublishOpen(false);
       setBusyAction(null);
     }
   };
@@ -302,13 +322,25 @@ export default function ContentStudioPage() {
 
         {canEdit && (
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by platform"
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+              className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
+            >
+              <option value="all">All platforms</option>
+              <option value="linkedin">linkedin</option>
+              <option value="instagram">instagram</option>
+              <option value="facebook">facebook</option>
+              <option value="website">website</option>
+            </select>
             <input
               aria-label="Search content"
               type="search"
               placeholder="Search drafts..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest w-44 sm:w-56"
+              className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest w-44 sm:w-52"
             />
             <Button variant="secondary" onClick={() => setManualOpen(true)}>
               Manual draft
@@ -338,7 +370,10 @@ export default function ContentStudioPage() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSelectedId(item.id)}
+                  onClick={() => {
+                    setSelectedId(item.id);
+                    setIsEditingPost(false);
+                  }}
                   className={`w-full text-left p-3.5 rounded-[10px] border transition-colors cursor-pointer ${
                     selected
                       ? "bg-soft-green border-light-green"
@@ -355,7 +390,7 @@ export default function ContentStudioPage() {
                     />
                   </div>
                   <p className="text-xs text-muted-copy mt-1">
-                    {item.platform} · {item.format} · {item.updated_at}
+                    {item.platform} · {item.format} · {formatTimestamp(item.updated_at)}
                   </p>
                 </button>
               );
@@ -368,20 +403,38 @@ export default function ContentStudioPage() {
           {activeDraft ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-subtle">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge
                     label={activeDraft.status}
                     tone={STATUS_TONE[activeDraft.status]}
                   />
+                  <span className="px-2 py-0.5 rounded-full bg-offwhite border border-border-subtle text-[11px] font-medium text-forest capitalize">
+                    {activeDraft.platform}
+                  </span>
                   <span className="text-xs text-muted-copy">
-                    {activeDraft.platform} · {activeDraft.format}
+                    {activeDraft.format} · {formatTimestamp(activeDraft.updated_at)}
                   </span>
                 </div>
-                {isStreaming && (
-                  <span className="text-xs font-semibold text-forest bg-lemon px-2.5 py-0.5 rounded-full animate-pulse">
-                    AI writing...
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {isStreaming && (
+                    <span className="text-xs font-semibold text-forest bg-lemon px-2.5 py-0.5 rounded-full animate-pulse">
+                      AI writing...
+                    </span>
+                  )}
+                  {canEdit &&
+                    activeDraft.status !== "draft" &&
+                    activeDraft.status !== "published" &&
+                    !isEditingPost && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setIsEditingPost(true)}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Edit
+                      </Button>
+                    )}
+                </div>
               </div>
 
               {activeDraft.reviewer_comment && (
@@ -390,37 +443,50 @@ export default function ContentStudioPage() {
                 </div>
               )}
 
-              <div>
-                <label htmlFor="ed-title" className="block text-xs font-medium text-forest mb-1">
-                  Title
-                </label>
-                <input
-                  id="ed-title"
-                  type="text"
-                  disabled={!canEdit}
-                  value={activeDraft.title}
-                  onChange={(e) =>
-                    updateContentItem(activeDraft.id, { title: e.target.value })
-                  }
-                  className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm font-medium text-forest"
-                />
-              </div>
+              {activeDraft.status === "draft" || isEditingPost ? (
+                <div className="space-y-4">
+                  <div>
+                    <label htmlFor="ed-title" className="block text-xs font-medium text-forest mb-1">
+                      Title
+                    </label>
+                    <input
+                      id="ed-title"
+                      type="text"
+                      disabled={!canEdit}
+                      value={activeDraft.title}
+                      onChange={(e) =>
+                        updateContentItem(activeDraft.id, { title: e.target.value })
+                      }
+                      className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm font-medium text-forest"
+                    />
+                  </div>
 
-              <div>
-                <label htmlFor="ed-body" className="block text-xs font-medium text-forest mb-1">
-                  Body copy
-                </label>
-                <textarea
-                  id="ed-body"
-                  rows={10}
-                  readOnly={isStreaming || !canEdit}
-                  value={isStreaming ? `${streamedText}▍` : activeDraft.body}
-                  onChange={(e) =>
-                    updateContentItem(activeDraft.id, { body: e.target.value })
-                  }
-                  className="w-full p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/50 text-sm text-forest leading-relaxed"
-                />
-              </div>
+                  <div>
+                    <label htmlFor="ed-body" className="block text-xs font-medium text-forest mb-1">
+                      Body copy
+                    </label>
+                    <textarea
+                      id="ed-body"
+                      rows={10}
+                      readOnly={isStreaming || !canEdit}
+                      value={isStreaming ? `${streamedText}▍` : activeDraft.body}
+                      onChange={(e) =>
+                        updateContentItem(activeDraft.id, { body: e.target.value })
+                      }
+                      className="w-full p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/50 text-sm text-forest leading-relaxed"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-[12px] border border-border-subtle bg-offwhite/50 p-4 sm:p-5 space-y-3">
+                  <h3 className="text-base sm:text-lg font-bold text-forest leading-snug">
+                    {activeDraft.title}
+                  </h3>
+                  <div className="text-sm text-forest/90 leading-relaxed whitespace-pre-line break-words">
+                    {isStreaming ? `${streamedText}▍` : activeDraft.body}
+                  </div>
+                </div>
+              )}
 
               {activeDraft.status !== "approved" &&
                 activeDraft.status !== "published" && (
@@ -462,7 +528,7 @@ export default function ContentStudioPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border-subtle">
                 <div className="flex flex-wrap gap-2">
-                  {canEdit && (
+                  {canEdit && (activeDraft.status === "draft" || isEditingPost) && (
                     <Button
                       size="sm"
                       variant="secondary"
@@ -473,6 +539,15 @@ export default function ContentStudioPage() {
                     >
                       <Save className="w-3.5 h-3.5" />
                       Save
+                    </Button>
+                  )}
+                  {isEditingPost && activeDraft.status !== "draft" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setIsEditingPost(false)}
+                    >
+                      Cancel
                     </Button>
                   )}
                   {canEdit && (
@@ -525,14 +600,25 @@ export default function ContentStudioPage() {
                 </div>
 
                 {canApproveOrPublish && (
-                  <Button
-                    size="sm"
-                    disabled={activeDraft.status !== "approved" || isStreaming}
-                    onClick={() => setConfirmPublishOpen(true)}
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    {activeDraft.status === "published" ? "Published" : "Publish"}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeDraft.status === "approved" && (
+                      <Link
+                        href="/calendar"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-border-subtle bg-surface hover:bg-offwhite text-xs font-semibold text-forest transition-colors"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        Schedule in Calendar
+                      </Link>
+                    )}
+                    <Button
+                      size="sm"
+                      disabled={activeDraft.status !== "approved" || isStreaming}
+                      onClick={() => setConfirmPublishOpen(true)}
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      {activeDraft.status === "published" ? "Published" : "Publish"}
+                    </Button>
+                  </div>
                 )}
               </div>
             </>
@@ -730,6 +816,40 @@ export default function ContentStudioPage() {
               onChange={(e) => setManualTitle(e.target.value)}
               className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
             />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="md-plat" className="block text-xs font-medium text-forest mb-1">
+                Platform
+              </label>
+              <select
+                id="md-plat"
+                value={platform}
+                onChange={(e) => setPlatform(e.target.value as ContentItem["platform"])}
+                className="w-full min-h-[40px] px-2.5 rounded-[10px] border border-border-subtle text-sm text-forest bg-surface"
+              >
+                <option value="linkedin">linkedin</option>
+                <option value="instagram">instagram</option>
+                <option value="facebook">facebook</option>
+                <option value="website">website</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="md-fmt" className="block text-xs font-medium text-forest mb-1">
+                Format
+              </label>
+              <select
+                id="md-fmt"
+                value={format}
+                onChange={(e) => setFormat(e.target.value as ContentItem["format"])}
+                className="w-full min-h-[40px] px-2.5 rounded-[10px] border border-border-subtle text-sm text-forest bg-surface"
+              >
+                <option value="text_post">text_post</option>
+                <option value="carousel">carousel</option>
+                <option value="short_article">short_article</option>
+                <option value="caption">caption</option>
+              </select>
+            </div>
           </div>
           <div>
             <label htmlFor="md-body" className="block text-sm font-medium text-forest mb-1">

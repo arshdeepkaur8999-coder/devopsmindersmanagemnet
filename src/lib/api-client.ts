@@ -122,7 +122,26 @@ export async function apiRequest<T>(
     return h;
   };
 
-  let res = await fetch(`${API_BASE_URL}${path}`, {
+  const fetchWithTimeout = async (url: string, init: RequestInit): Promise<Response> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      return await fetch(url, { ...init, signal: init.signal ?? controller.signal });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        throw new ApiClientError(
+          "Server took too long to respond (Render may be waking up). Please try again.",
+          504,
+          "TIMEOUT"
+        );
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let res = await fetchWithTimeout(`${API_BASE_URL}${path}`, {
     ...rest,
     headers: buildHeaders(token),
   });
@@ -130,7 +149,7 @@ export async function apiRequest<T>(
   if (res.status === 401 && !skipAuth) {
     const refreshed = await tryRefreshAccessToken();
     if (refreshed) {
-      res = await fetch(`${API_BASE_URL}${path}`, {
+      res = await fetchWithTimeout(`${API_BASE_URL}${path}`, {
         ...rest,
         headers: buildHeaders(refreshed),
       });
