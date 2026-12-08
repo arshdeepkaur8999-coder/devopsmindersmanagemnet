@@ -40,6 +40,7 @@ export default function DashboardPage() {
     canEdit,
     contentItems,
     leads,
+    products,
     integrations,
     brand,
     activity,
@@ -93,6 +94,25 @@ export default function DashboardPage() {
     overdueLeads.length > 0 ||
     failedPosts.length > 0 ||
     draftsInReview.length > 0;
+
+  const setupSteps = [
+    {
+      label: "Configure Brand Profile",
+      done: Boolean(brand.audience || brand.tone || brand.website),
+      href: "/settings",
+    },
+    {
+      label: "Add first Product",
+      done: products.length > 0,
+      href: "/products",
+    },
+    {
+      label: "Create Content or Lead",
+      done: contentItems.length > 0 || leads.length > 0,
+      href: "/content",
+    },
+  ];
+  const completedSteps = setupSteps.filter((s) => s.done).length;
 
   return (
     <div className="space-y-6">
@@ -171,6 +191,52 @@ export default function DashboardPage() {
         />
       </section>
 
+      {completedSteps < setupSteps.length && (
+        <Card className="p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-forest">
+                Workspace Quick Setup ({completedSteps}/{setupSteps.length} completed)
+              </h2>
+              <p className="text-xs text-muted-copy">
+                Complete these steps to get the most out of {activeWorkspace.name}
+              </p>
+            </div>
+            <div className="w-28 h-2 rounded-full bg-offwhite border border-border-subtle overflow-hidden">
+              <div
+                className="h-full bg-forest transition-all duration-300"
+                style={{ width: `${Math.round((completedSteps / setupSteps.length) * 100)}%` }}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {setupSteps.map((step) => (
+              <Link
+                key={step.label}
+                href={step.href}
+                className={`p-3 rounded-[10px] border flex items-center justify-between gap-2 transition-colors ${
+                  step.done
+                    ? "bg-soft-green/60 border-light-green text-forest"
+                    : "bg-offwhite/60 border-border-subtle hover:border-forest text-forest"
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2
+                    className={`w-4 h-4 shrink-0 ${
+                      step.done ? "text-forest" : "text-muted-copy"
+                    }`}
+                  />
+                  <span className="text-xs font-semibold truncate">
+                    {step.label}
+                  </span>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0 text-muted-copy" />
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* 2-Column Workspace */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Priorities & Setup Guide */}
@@ -201,7 +267,26 @@ export default function DashboardPage() {
                   : p.entity_type === "research"
                     ? "/research"
                     : "/content";
-              return (
+              const setupSteps = [
+    {
+      label: "Configure Brand Profile",
+      done: Boolean(brand.audience || brand.tone || brand.website),
+      href: "/settings",
+    },
+    {
+      label: "Add first Product",
+      done: products.length > 0,
+      href: "/products",
+    },
+    {
+      label: "Create Content or Lead",
+      done: contentItems.length > 0 || leads.length > 0,
+      href: "/content",
+    },
+  ];
+  const completedSteps = setupSteps.filter((s) => s.done).length;
+
+  return (
                 <div
                   key={`${p.entity_type}-${p.entity_id}`}
                   className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3"

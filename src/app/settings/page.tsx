@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
 import { KeyRound, Link2, Pencil, Plug, Save, ShieldCheck, Unplug, UserPlus } from "lucide-react";
 import {
   Button,
@@ -347,14 +346,13 @@ export default function SettingsPage() {
         <Card className="p-4 sm:p-6 w-full max-w-3xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border-subtle">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-[12px] bg-white border border-border-subtle p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                <Image
-                  src="/devopsminders-logo.jpg"
-                  alt={`${brandForm.company_name} logo`}
-                  width={40}
-                  height={40}
-                  className="w-full h-full object-contain rounded-[8px]"
-                />
+              <div className="w-12 h-12 rounded-[12px] bg-[#112A22] text-[#D4F358] border border-[#D4F358]/35 flex items-center justify-center shrink-0 text-base font-bold tracking-wide">
+                {(brandForm.company_name || activeWorkspace.name || "WS")
+                  .split(/\s+/)
+                  .map((w) => w[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase()}
               </div>
               <div>
                 <h2 className="text-base font-semibold text-forest">
@@ -546,6 +544,7 @@ export default function SettingsPage() {
                 id="bp-audience"
                 rows={2}
                 disabled={!canManageSettings}
+                placeholder="e.g. Young runners and fitness enthusiasts aged 18–35 in metro cities"
                 value={brandForm.audience ?? ""}
                 onChange={(e) =>
                   setBrandForm({ ...brandForm, audience: e.target.value })
@@ -562,12 +561,40 @@ export default function SettingsPage() {
                 id="bp-voice"
                 rows={3}
                 disabled={!canManageSettings}
+                placeholder="e.g. Professional, friendly, practical, and benefit-focused"
                 value={brandForm.tone ?? ""}
                 onChange={(e) =>
                   setBrandForm({ ...brandForm, tone: e.target.value })
                 }
                 className="w-full p-3 rounded-[10px] border border-border-subtle text-sm text-forest"
               />
+              {canManageSettings && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[
+                    "Professional",
+                    "Friendly & Warm",
+                    "Bold & Direct",
+                    "Educational",
+                    "Luxury & Premium",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        const current = (brandForm.tone ?? "").trim();
+                        if (current.toLowerCase().includes(preset.toLowerCase())) return;
+                        setBrandForm({
+                          ...brandForm,
+                          tone: current ? `${current}, ${preset}` : preset,
+                        });
+                      }}
+                      className="px-2.5 py-1 rounded-full bg-offwhite hover:bg-soft-green border border-border-subtle text-[11px] font-medium text-forest cursor-pointer transition-colors"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>
@@ -578,13 +605,31 @@ export default function SettingsPage() {
                 id="bp-cta"
                 type="text"
                 disabled={!canManageSettings}
-                placeholder="e.g. Book a Discovery Call"
+                placeholder="e.g. Shop Now / Book a Discovery Call"
                 value={brandForm.default_cta ?? ""}
                 onChange={(e) =>
                   setBrandForm({ ...brandForm, default_cta: e.target.value })
                 }
                 className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
               />
+              {canManageSettings && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {["Shop Now", "Book a Demo", "Get 20% Off", "Learn More"].map(
+                    (ctaPreset) => (
+                      <button
+                        key={ctaPreset}
+                        type="button"
+                        onClick={() =>
+                          setBrandForm({ ...brandForm, default_cta: ctaPreset })
+                        }
+                        className="px-2.5 py-1 rounded-full bg-offwhite hover:bg-soft-green border border-border-subtle text-[11px] font-medium text-forest cursor-pointer transition-colors"
+                      >
+                        {ctaPreset}
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
             </div>
 
             <div>

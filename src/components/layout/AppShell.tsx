@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronsUpDown, Loader2, LogOut, Menu, Plus, Search, X } from "lucide-react";
+import { ChevronsUpDown, HelpCircle, Loader2, LogOut, Menu, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Primitives";
 import { GrowthOSChatbot } from "@/components/chat/GrowthOSChatbot";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -334,28 +334,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </h1>
           </div>
 
-          <div className="relative flex items-center gap-3 sm:gap-6 text-xs sm:text-sm text-slate-copy shrink-0">
+          <div className="relative flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hover:text-forest transition-colors cursor-pointer inline-flex items-center gap-1"
+              aria-label="Search pages"
+              className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-[10px] border border-border-subtle bg-offwhite/70 hover:border-forest text-xs font-medium text-slate-copy hover:text-forest transition-colors cursor-pointer"
             >
-              <Search className="w-3.5 h-3.5 sm:hidden" aria-hidden="true" />
-              <span>Search</span>
+              <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Search</span>
+              <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-surface border border-border-subtle rounded text-muted-copy">
+                ⌘K
+              </kbd>
             </button>
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
-              className="hover:text-forest transition-colors cursor-pointer"
+              aria-label="GrowthOS AI Help"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] border border-border-subtle bg-surface hover:bg-offwhite hover:border-forest text-xs font-medium text-slate-copy hover:text-forest transition-colors cursor-pointer"
             >
-              Help
+              <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Help</span>
             </button>
             <button
               type="button"
               onClick={() => setUserMenuOpen((v) => !v)}
-              className="font-semibold text-forest hover:opacity-80 transition-opacity cursor-pointer"
+              aria-label="Account menu"
+              title={`${user?.name ?? "Account"} · ${activeWorkspace.name}`}
+              className="inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-border-subtle bg-surface hover:border-forest transition-all cursor-pointer shrink-0 shadow-2xs"
             >
-              {initials}
+              <span className="w-7 h-7 rounded-full bg-[#112A22] text-[#D4F358] text-xs font-bold flex items-center justify-center shrink-0">
+                {initials}
+              </span>
+              <span className="hidden sm:flex flex-col items-start leading-tight max-w-[120px]">
+                <span className="text-xs font-semibold text-forest truncate w-full text-left">
+                  {user?.name ?? "Account"}
+                </span>
+                <span className="text-[10px] text-muted-copy truncate w-full text-left">
+                  {activeWorkspace.name}
+                </span>
+              </span>
             </button>
 
             {userMenuOpen && (
@@ -442,35 +460,113 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setHelpOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-forest">
-                GrowthOS AI Help &amp; SaaS Guide
-              </h2>
+          <div className="relative z-10 w-full max-w-2xl max-h-[84dvh] bg-surface border border-border-subtle rounded-[16px] shadow-2xl overflow-hidden flex flex-col">
+            <div className="px-5 py-4 bg-gradient-to-r from-[#112A22] to-[#1A3B30] text-white flex items-center justify-between gap-3 shrink-0">
+              <div>
+                <h2 className="text-base font-semibold">
+                  GrowthOS AI — Complete User Guide
+                </h2>
+                <p className="text-[11.5px] text-white/75 mt-0.5">
+                  Active Workspace: {activeWorkspace.name} · Role: {role}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setHelpOpen(false)}
-                className="p-1.5 rounded-lg text-slate-copy hover:bg-soft-green hover:text-forest cursor-pointer"
+                className="p-1.5 rounded-lg text-white/80 hover:bg-white/10 hover:text-white cursor-pointer"
                 aria-label="Close help"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs sm:text-sm text-slate-copy leading-relaxed">
-              <div className="p-3.5 rounded-[10px] bg-soft-green text-forest">
-                <strong>Multi-Tenant Workspaces:</strong> Switch workspaces in
-                the bottom-left sidebar. Permissions adapt automatically by role
-                (Owner, Admin, Editor, Viewer).
+
+            <div className="p-5 space-y-5 overflow-y-auto text-xs sm:text-[13px] text-slate-copy leading-relaxed">
+              {/* Step-by-step Workflow */}
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-forest">
+                  Step-by-Step Workflow
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="p-3.5 rounded-[12px] bg-soft-green/70 border border-light-green space-y-1">
+                    <p className="font-semibold text-forest">1. Configure Brand Profile</p>
+                    <p className="text-xs text-forest/85">
+                      Go to Settings → Brand Profile to set your company voice, target audience, services, and CTA.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-[12px] bg-offwhite border border-border-subtle space-y-1">
+                    <p className="font-semibold text-forest">2. Add Products &amp; Pixel</p>
+                    <p className="text-xs">
+                      Add SKUs, selling price + MRP (% OFF badge), photos, and copy your workspace tracking pixel.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-[12px] bg-offwhite border border-border-subtle space-y-1">
+                    <p className="font-semibold text-forest">3. Create &amp; Approve Content</p>
+                    <p className="text-xs">
+                      Draft posts for LinkedIn, Instagram, Facebook, or Website → Submit for Approval → Approve → Schedule.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-[12px] bg-offwhite border border-border-subtle space-y-1">
+                    <p className="font-semibold text-forest">4. Track Leads &amp; Follow-ups</p>
+                    <p className="text-xs">
+                      Add prospects in Leads &amp; CRM, move pipeline stages, and log call/email activities.
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="p-3.5 rounded-[10px] border border-border-subtle">
-                <strong className="text-forest">Tenant Isolation:</strong>{" "}
-                All content, leads, research, and integrations stay scoped to
-                your active workspace.
+
+              {/* All Modules */}
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-forest">
+                  What Each Page Does (Click to Open)
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {[
+                    { label: "Overview", href: "/dashboard", desc: "Live KPIs, tasks & recent activity" },
+                    { label: "Products", href: "/products", desc: "Manage catalog, MRP offers & pixel" },
+                    { label: "Content Studio", href: "/content", desc: "Create, edit & approve posts" },
+                    { label: "Calendar", href: "/calendar", desc: "Schedule & manage post timings" },
+                    { label: "Market Research", href: "/research", desc: "View market insights & briefs" },
+                    { label: "Leads & CRM", href: "/leads", desc: "Track buyers, stages & follow-ups" },
+                    { label: "Analytics", href: "/analytics", desc: "Channel reach & conversion reports" },
+                    { label: "Integrations & Settings", href: "/settings", desc: "Brand profile, team & connections" },
+                  ].map((item) => (
+                    <button
+                      key={item.href}
+                      type="button"
+                      onClick={() => {
+                        setHelpOpen(false);
+                        router.push(item.href);
+                      }}
+                      className="p-2.5 rounded-[10px] border border-border-subtle bg-surface hover:border-forest hover:bg-offwhite text-left transition-colors cursor-pointer"
+                    >
+                      <p className="text-xs font-semibold text-forest truncate">
+                        {item.label}
+                      </p>
+                      <p className="text-[11px] text-slate-copy truncate mt-0.5">
+                        {item.desc}
+                      </p>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="p-3.5 rounded-[10px] border border-border-subtle">
-                <strong className="text-forest">Approval Safety:</strong> AI
-                drafts start as <em>draft</em> and require human approval before
-                publishing or outreach.
+
+              {/* Roles & Tips */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-[12px] border border-border-subtle space-y-1">
+                  <p className="font-semibold text-forest">Multi-Tenant Roles</p>
+                  <p className="text-xs">
+                    <strong>Owner / Admin:</strong> Approve posts, manage settings &amp; team.{" "}
+                    <strong>Editor:</strong> Create/edit drafts, products &amp; leads.{" "}
+                    <strong>Viewer:</strong> Read-only access.
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-[12px] border border-border-subtle space-y-1">
+                  <p className="font-semibold text-forest">Shortcuts &amp; Assistant</p>
+                  <p className="text-xs">
+                    Press <strong>Search (⌘K)</strong> to jump between pages fast, or open{" "}
+                    <strong>Chat with GrowthOS AI</strong> at the bottom-right for instant help.
+                  </p>
+                </div>
               </div>
             </div>
           </div>

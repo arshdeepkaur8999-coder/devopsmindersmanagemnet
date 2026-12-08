@@ -25,9 +25,22 @@ const STAGES: LeadStage[] = [
   "lost",
 ];
 
+function formatDateTime(raw?: string | null) {
+  if (!raw) return "—";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export default function LeadsCrmPage() {
   const {
     leads,
+    members,
     canEdit,
     canApproveOrPublish,
     createLead,
@@ -196,48 +209,66 @@ export default function LeadsCrmPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle text-sm">
-                {filteredLeads.map((lead) => {
-                  const active = lead.id === selectedLead?.id;
-                  return (
-                    <tr
-                      key={lead.id}
-                      onClick={() => setSelectedId(lead.id)}
-                      className={`cursor-pointer transition-colors ${
-                        active ? "bg-soft-green" : "hover:bg-offwhite/60"
-                      }`}
+                {filteredLeads.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-10 px-4 text-center text-xs text-muted-copy"
                     >
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-forest">
-                          {lead.contact_name}
-                        </div>
-                        <div className="text-xs text-slate-copy">
-                          {lead.role_title} · {lead.company}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <StatusBadge
-                          label={lead.status}
-                          tone={lead.status === "won" ? "success" : "neutral"}
-                        />
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-copy">
-                        {lead.owner_name}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs">
-                        {lead.overdue ? (
-                          <span className="inline-flex items-center gap-1 font-semibold text-[#9E2A2B]">
-                            <AlertTriangle className="w-3.5 h-3.5" />
-                            Overdue ({lead.next_follow_up_at})
-                          </span>
-                        ) : (
-                          <span className="text-slate-copy">
-                            {lead.next_follow_up_at ?? "—"}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
+                      No leads match your current filter. Click{" "}
+                      <strong className="text-forest">Add lead</strong> to create one.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredLeads.map((lead) => {
+                    const active = lead.id === selectedLead?.id;
+                    const resolvedOwner =
+                      lead.owner_name ??
+                      members.find((m) => m.user_id === lead.owner_id)?.name ??
+                      "Unassigned";
+                    return (
+                      <tr
+                        key={lead.id}
+                        onClick={() => setSelectedId(lead.id)}
+                        className={`cursor-pointer transition-colors ${
+                          active ? "bg-soft-green" : "hover:bg-offwhite/60"
+                        }`}
+                      >
+                        <td className="py-3.5 px-4">
+                          <div className="font-semibold text-forest">
+                            {lead.contact_name || lead.company}
+                          </div>
+                          <div className="text-xs text-slate-copy">
+                            {lead.role_title
+                              ? `${lead.role_title} · ${lead.company}`
+                              : lead.company}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <StatusBadge
+                            label={lead.status}
+                            tone={lead.status === "won" ? "success" : "neutral"}
+                          />
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-copy">
+                          {resolvedOwner}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs">
+                          {lead.overdue ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-[#9E2A2B]">
+                              <AlertTriangle className="w-3.5 h-3.5" />
+                              Overdue ({formatDateTime(lead.next_follow_up_at)})
+                            </span>
+                          ) : (
+                            <span className="text-slate-copy">
+                              {formatDateTime(lead.next_follow_up_at)}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -250,7 +281,7 @@ export default function LeadsCrmPage() {
               <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-border-subtle">
                 <div>
                   <h2 className="text-lg font-semibold text-forest">
-                    {selectedLead.contact_name}
+                    {selectedLead.contact_name || selectedLead.company}
                   </h2>
                   <p className="text-xs text-slate-copy">
                     {selectedLead.role_title
@@ -303,7 +334,35 @@ export default function LeadsCrmPage() {
                     <span className="font-semibold text-slate-copy uppercase">
                       Email:{" "}
                     </span>
-                    <span className="text-forest">{selectedLead.email}</span>
+                    <a
+                      href={`mailto:${selectedLead.email}`}
+                      className="text-forest underline hover:opacity-80"
+                    >
+                      {selectedLead.email}
+                    </a>
+                  </div>
+                )}
+                {selectedLead.website && (
+                  <div>
+                    <span className="font-semibold text-slate-copy uppercase">
+                      Website:{" "}
+                    </span>
+                    <a
+                      href={selectedLead.website}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-forest underline hover:opacity-80 break-all"
+                    >
+                      {selectedLead.website}
+                    </a>
+                  </div>
+                )}
+                {selectedLead.industry && (
+                  <div>
+                    <span className="font-semibold text-slate-copy uppercase">
+                      Industry:{" "}
+                    </span>
+                    <span className="text-forest">{selectedLead.industry}</span>
                   </div>
                 )}
                 {selectedLead.verified_need && (

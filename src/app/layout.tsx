@@ -11,9 +11,36 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "DevOpsMinders GrowthOS AI",
+  metadataBase: new URL("https://devopsmindersmanagemnet.vercel.app"),
+  title: {
+    default: "DevOpsMinders GrowthOS AI",
+    template: "%s · DevOpsMinders GrowthOS AI",
+  },
   description:
-    "GrowthOS AI MVP — Content Studio, Publishing Calendar, Market Research, Leads & CRM, Analytics, and Brand Settings.",
+    "Multi-tenant GrowthOS AI SaaS — Product Catalog & Intent Tracking, Content Studio, Publishing Calendar, Leads & CRM, and Brand Settings.",
+  openGraph: {
+    title: "DevOpsMinders GrowthOS AI",
+    description:
+      "Multi-tenant GrowthOS AI SaaS — Product Catalog, Content Studio, Calendar, Leads & CRM, and Brand Settings.",
+    url: "https://devopsmindersmanagemnet.vercel.app",
+    siteName: "DevOpsMinders GrowthOS AI",
+    images: [
+      {
+        url: "/devopsminders-logo.jpg",
+        width: 512,
+        height: 512,
+        alt: "DevOpsMinders GrowthOS AI",
+      },
+    ],
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "DevOpsMinders GrowthOS AI",
+    description:
+      "Multi-tenant GrowthOS AI SaaS — Product Catalog, Content Studio, Leads & CRM.",
+    images: ["/devopsminders-logo.jpg"],
+  },
   icons: {
     icon: "/devopsminders-logo.jpg",
     apple: "/devopsminders-logo.jpg",

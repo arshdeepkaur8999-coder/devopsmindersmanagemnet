@@ -6,6 +6,10 @@ import {
   Code2,
   Copy,
   ExternalLink,
+  ImagePlus,
+  LayoutGrid,
+  Link2,
+  List,
   Package,
   Pencil,
   Plus,
@@ -25,6 +29,99 @@ import type { Platform, ProductRecord } from "@/lib/api-types";
 
 const ALL_PLATFORMS: Platform[] = ["linkedin", "instagram", "facebook", "website"];
 
+function parseProductDescription(raw?: string | null): {
+  cleanDescription: string;
+  mrp: number | null;
+} {
+  if (!raw) return { cleanDescription: "", mrp: null };
+  const match = raw.match(/\[MRP:([0-9]+(?:\.[0-9]+)?)\]/);
+  const mrp = match ? Number(match[1]) : null;
+  const cleanDescription = raw
+    .replace(/\[MRP:[0-9]+(?:\.[0-9]+)?\]/g, "")
+    .trim();
+  return {
+    cleanDescription,
+    mrp: mrp != null && Number.isFinite(mrp) && mrp > 0 ? mrp : null,
+  };
+}
+
+function encodeProductDescription(
+  cleanDesc: string,
+  mrpStr: string,
+  sellingPrice: number
+): string {
+  const trimmed = cleanDesc.trim();
+  const parsedMrp = Number(mrpStr);
+  if (
+    mrpStr.trim() &&
+    Number.isFinite(parsedMrp) &&
+    parsedMrp > sellingPrice
+  ) {
+    return trimmed ? `${trimmed}\n[MRP:${mrpStr.trim()}]` : `[MRP:${mrpStr.trim()}]`;
+  }
+  return trimmed;
+}
+
+async function compressProductImage(file: File): Promise<{
+  blob: Blob;
+  previewUrl: string;
+  originalSizeKb: number;
+  compressedSizeKb: number;
+  width: number;
+  height: number;
+}> {
+  const MAX_DIM = 1200;
+  const sourceUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new window.Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Unable to read image file."));
+      el.src = sourceUrl;
+    });
+
+    let targetW = img.naturalWidth || img.width;
+    let targetH = img.naturalHeight || img.height;
+    if (targetW > MAX_DIM || targetH > MAX_DIM) {
+      if (targetW >= targetH) {
+        targetH = Math.round((targetH * MAX_DIM) / targetW);
+        targetW = MAX_DIM;
+      } else {
+        targetW = Math.round((targetW * MAX_DIM) / targetH);
+        targetH = MAX_DIM;
+      }
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas not available.");
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const toBlobAsync = (mime: string, quality: number) =>
+      new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), mime, quality)
+      );
+
+    const blob =
+      (await toBlobAsync("image/webp", 0.82)) ??
+      (await toBlobAsync("image/jpeg", 0.82));
+    if (!blob) throw new Error("Image compression failed.");
+
+    return {
+      blob,
+      previewUrl: URL.createObjectURL(blob),
+      originalSizeKb: Math.max(1, Math.round(file.size / 1024)),
+      compressedSizeKb: Math.max(1, Math.round(blob.size / 1024)),
+      width: targetW,
+      height: targetH,
+    };
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
+
 export default function ProductsPage() {
   const {
     activeWorkspace,
@@ -39,6 +136,12 @@ export default function ProductsPage() {
   } = useWorkspace();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [stockFilter, setStockFilter] = useState<"all" | "in_stock" | "out_of_stock">("all");
+  const [sortBy, setSortBy] = useState<
+    "newest" | "price_asc" | "price_desc" | "discount_desc" | "name_asc"
+  >("newest");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductRecord | null>(null);
   const [pixelOpen, setPixelOpen] = useState(false);
@@ -55,11 +158,17 @@ export default function ProductsPage() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
+  const [comparePrice, setComparePrice] = useState("");
   const [currency, setCurrency] = useState("INR");
   const [productUrl, setProductUrl] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [imageMode, setImageMode] = useState<"url" | "upload">("url");
+  const [uploadPreviewUrl, setUploadPreviewUrl] = useState<string | null>(null);
+  const [uploadStats, setUploadStats] = useState<string | null>(null);
+  const [isCompressingImage, setIsCompressingImage] = useState(false);
   const [description, setDescription] = useState("");
   const [inStock, setInStock] = useState(true);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -71,15 +180,66 @@ export default function ProductsPage() {
   const pixelKey = `pk_live_${(activeWorkspace.slug || activeWorkspace.id || "workspace").replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const pixelSnippet = `<script src="https://devopsmindersmanagemnet.vercel.app/pixel.js" data-workspace="${activeWorkspace.id || "WORKSPACE_ID"}" data-key="${pixelKey}" async></script>`;
 
-  const filteredProducts = products.filter((p) => {
+  const categoryStats = React.useMemo(() => {
+    const map = new Map<string, { total: number; inStock: number }>();
+    for (const p of products) {
+      const cat = (p.category || "Uncategorized").trim();
+      const prev = map.get(cat) ?? { total: 0, inStock: 0 };
+      map.set(cat, {
+        total: prev.total + 1,
+        inStock: prev.inStock + (p.in_stock ? 1 : 0),
+      });
+    }
+    return Array.from(map.entries()).sort((a, b) => b[1].total - a[1].total);
+  }, [products]);
+
+  const inStockCount = products.filter((p) => p.in_stock).length;
+  const outOfStockCount = products.length - inStockCount;
+
+  const filteredProducts = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      p.title.toLowerCase().includes(q) ||
-      p.sku.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q)
-    );
-  });
+    const list = products.filter((p) => {
+      const okCat =
+        categoryFilter === "all" ||
+        (p.category || "Uncategorized").trim().toLowerCase() ===
+          categoryFilter.toLowerCase();
+      const okStock =
+        stockFilter === "all" ||
+        (stockFilter === "in_stock" ? p.in_stock : !p.in_stock);
+      const okSearch =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q);
+      return okCat && okStock && okSearch;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "price_asc") {
+        return Number(a.price) - Number(b.price);
+      }
+      if (sortBy === "price_desc") {
+        return Number(b.price) - Number(a.price);
+      }
+      if (sortBy === "discount_desc") {
+        const mrpA = parseProductDescription(a.description).mrp;
+        const mrpB = parseProductDescription(b.description).mrp;
+        const discA =
+          mrpA && mrpA > Number(a.price)
+            ? (mrpA - Number(a.price)) / mrpA
+            : 0;
+        const discB =
+          mrpB && mrpB > Number(b.price)
+            ? (mrpB - Number(b.price)) / mrpB
+            : 0;
+        return discB - discA;
+      }
+      if (sortBy === "name_asc") {
+        return a.title.localeCompare(b.title);
+      }
+      return 0;
+    });
+  }, [products, searchQuery, categoryFilter, stockFilter, sortBy]);
 
   const openCreateDrawer = () => {
     setEditingProduct(null);
@@ -87,9 +247,13 @@ export default function ProductsPage() {
     setTitle("");
     setCategory("");
     setPrice("");
+    setComparePrice("");
     setCurrency("INR");
     setProductUrl("");
     setImageUrl("");
+    setImageMode("url");
+    setUploadPreviewUrl(null);
+    setUploadStats(null);
     setDescription("");
     setInStock(true);
     setDrawerError(null);
@@ -101,11 +265,16 @@ export default function ProductsPage() {
     setSku(item.sku);
     setTitle(item.title);
     setCategory(item.category);
+    const parsed = parseProductDescription(item.description);
     setPrice(String(item.price));
+    setComparePrice(parsed.mrp ? String(parsed.mrp) : "");
     setCurrency(item.currency || "INR");
     setProductUrl(item.product_url);
     setImageUrl(item.image_url ?? "");
-    setDescription(item.description ?? "");
+    setImageMode("url");
+    setUploadPreviewUrl(null);
+    setUploadStats(null);
+    setDescription(parsed.cleanDescription);
     setInStock(item.in_stock);
     setDrawerError(null);
     setDrawerOpen(true);
@@ -123,6 +292,11 @@ export default function ProductsPage() {
     }
 
     setIsSaving(true);
+    const encodedDescription = encodeProductDescription(
+      description,
+      comparePrice,
+      parsedPrice
+    );
     try {
       if (editingProduct) {
         await updateProduct(editingProduct.id, {
@@ -133,7 +307,7 @@ export default function ProductsPage() {
           currency,
           product_url: productUrl.trim(),
           image_url: imageUrl.trim() || null,
-          description: description.trim() || null,
+          description: encodedDescription || null,
           in_stock: inStock,
         });
         setToast(`Updated product "${title.trim()}".`);
@@ -146,7 +320,7 @@ export default function ProductsPage() {
           currency,
           product_url: productUrl.trim(),
           image_url: imageUrl.trim() || undefined,
-          description: description.trim() || undefined,
+          description: encodedDescription || undefined,
           in_stock: inStock,
         });
         setToast(`Added "${title.trim()}" to workspace catalog.`);
@@ -236,14 +410,6 @@ export default function ProductsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            aria-label="Search products"
-            type="search"
-            placeholder="Search SKU, title, category..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="min-h-[40px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest w-48 sm:w-56"
-          />
           <Button variant="secondary" onClick={() => setPixelOpen(true)}>
             <Code2 className="w-4 h-4" />
             Pixel Setup
@@ -256,6 +422,142 @@ export default function ProductsPage() {
           )}
         </div>
       </div>
+
+      {/* Admin Inventory KPI Bar */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card className="p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+            Total Products
+          </p>
+          <p className="text-2xl font-bold text-forest mt-1">{products.length}</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+            In Stock
+          </p>
+          <p className="text-2xl font-bold text-[#1B6B3A] mt-1">{inStockCount}</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+            Out of Stock
+          </p>
+          <p className="text-2xl font-bold text-[#9E2A2B] mt-1">{outOfStockCount}</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+            Categories
+          </p>
+          <p className="text-2xl font-bold text-forest mt-1">{categoryStats.length}</p>
+        </Card>
+      </div>
+
+      {/* Category Filter Pills + Search / Stock / Price Sort Toolbar */}
+      <Card className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter("all")}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
+              categoryFilter === "all"
+                ? "bg-soft-green border-light-green text-forest font-semibold"
+                : "bg-surface border-border-subtle text-slate-copy hover:text-forest"
+            }`}
+          >
+            All ({products.length})
+          </button>
+          {categoryStats.map(([cat, stat]) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategoryFilter(cat)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
+                categoryFilter.toLowerCase() === cat.toLowerCase()
+                  ? "bg-soft-green border-light-green text-forest font-semibold"
+                  : "bg-surface border-border-subtle text-slate-copy hover:text-forest"
+              }`}
+            >
+              {cat} ({stat.inStock}/{stat.total} in stock)
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border-subtle">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              aria-label="Search products"
+              type="search"
+              placeholder="Search SKU, title, category..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="min-h-[38px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest w-48 sm:w-56"
+            />
+            <select
+              aria-label="Filter by stock status"
+              value={stockFilter}
+              onChange={(e) =>
+                setStockFilter(
+                  e.target.value as "all" | "in_stock" | "out_of_stock"
+                )
+              }
+              className="min-h-[38px] px-3 rounded-[10px] border border-border-subtle bg-surface text-xs font-medium text-forest"
+            >
+              <option value="all">All stock</option>
+              <option value="in_stock">In stock only</option>
+              <option value="out_of_stock">Out of stock only</option>
+            </select>
+            <select
+              aria-label="Sort products"
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(
+                  e.target.value as
+                    | "newest"
+                    | "price_asc"
+                    | "price_desc"
+                    | "discount_desc"
+                    | "name_asc"
+                )
+              }
+              className="min-h-[38px] px-3 rounded-[10px] border border-border-subtle bg-surface text-xs font-medium text-forest"
+            >
+              <option value="newest">Sort: Default</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              <option value="discount_desc">Discount: High to Low</option>
+              <option value="name_asc">Name: A to Z</option>
+            </select>
+          </div>
+
+          <div className="inline-flex rounded-[9px] border border-border-subtle bg-offwhite p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              aria-label="Grid view"
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[7px] text-xs font-medium cursor-pointer transition-colors ${
+                viewMode === "grid"
+                  ? "bg-surface text-forest shadow-2xs"
+                  : "text-slate-copy hover:text-forest"
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              Grid
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              aria-label="Inventory table view"
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[7px] text-xs font-medium cursor-pointer transition-colors ${
+                viewMode === "table"
+                  ? "bg-surface text-forest shadow-2xs"
+                  : "text-slate-copy hover:text-forest"
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              Table
+            </button>
+          </div>
+        </div>
+      </Card>
 
       {/* Honest Backend Sync Notice */}
       {!productsBackendReady && (
@@ -311,82 +613,257 @@ export default function ProductsPage() {
         </Card>
       )}
 
-      {/* Product Catalog List */}
+      {/* Product Catalog List (Grid or Admin Inventory Table) */}
       {filteredProducts.length > 0 ? (
+        viewMode === "table" ? (
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[720px]">
+                <thead>
+                  <tr className="border-b border-border-subtle bg-offwhite/70 text-xs font-semibold text-slate-copy">
+                    <th className="py-3 px-4">Product</th>
+                    <th className="py-3 px-4">SKU</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Price / Offer</th>
+                    <th className="py-3 px-4">Stock</th>
+                    {canEdit && <th className="py-3 px-4 text-right">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle text-sm">
+                  {filteredProducts.map((item) => {
+                    const { mrp } = parseProductDescription(item.description);
+                    const sellingNum = Number(item.price);
+                    const discountPct =
+                      mrp && Number.isFinite(sellingNum) && mrp > sellingNum
+                        ? Math.round(((mrp - sellingNum) / mrp) * 100)
+                        : 0;
+                    return (
+                      <tr key={item.id} className="hover:bg-offwhite/40">
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-forest">{item.title}</div>
+                          <a
+                            href={item.product_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[11px] text-slate-copy hover:underline inline-flex items-center gap-1"
+                          >
+                            <span>Link</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        </td>
+                        <td className="py-3 px-4 text-xs font-mono text-slate-copy">
+                          {item.sku}
+                        </td>
+                        <td className="py-3 px-4 text-xs font-medium text-forest">
+                          {item.category}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-forest">
+                              {item.currency}{" "}
+                              {Number.isFinite(sellingNum)
+                                ? sellingNum.toLocaleString(undefined, {
+                                    maximumFractionDigits: 2,
+                                  })
+                                : String(item.price)}
+                            </span>
+                            {mrp && discountPct > 0 && (
+                              <>
+                                <span className="text-xs text-muted-copy line-through">
+                                  {item.currency} {mrp.toLocaleString()}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded-full bg-[#112A22] text-[#D4F358] text-[10px] font-bold">
+                                  {discountPct}% OFF
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusBadge
+                            label={item.in_stock ? "in stock" : "out of stock"}
+                            tone={item.in_stock ? "success" : "warning"}
+                          />
+                        </td>
+                        {canEdit && (
+                          <td className="py-3 px-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setCampaignTarget(item)}
+                              >
+                                <Sparkles className="w-3.5 h-3.5" />
+                                Ad
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => openEditDrawer(item)}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setDeleteTarget(item)}
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-[#9E2A2B]" />
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredProducts.map((item) => (
-            <Card key={item.id} className="p-5 flex flex-col justify-between gap-4">
-              <div className="space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
-                      {item.category} · SKU {item.sku}
-                    </p>
-                    <h3 className="text-base font-bold text-forest mt-0.5 break-words">
-                      {item.title}
-                    </h3>
+          {filteredProducts.map((item) => {
+            const { cleanDescription, mrp } = parseProductDescription(
+              item.description
+            );
+            const sellingNum = Number(item.price);
+            const discountPct =
+              mrp && Number.isFinite(sellingNum) && mrp > sellingNum
+                ? Math.round(((mrp - sellingNum) / mrp) * 100)
+                : 0;
+            const showImage =
+              Boolean(item.image_url) && !brokenImages[item.id];
+
+            return (
+              <Card
+                key={item.id}
+                className="overflow-hidden flex flex-col justify-between"
+              >
+                <div>
+                  {/* Product Image Preview */}
+                  <div className="relative h-44 w-full bg-offwhite border-b border-border-subtle flex items-center justify-center overflow-hidden">
+                    {showImage ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.image_url ?? ""}
+                        alt={item.title}
+                        onError={() =>
+                          setBrokenImages((prev) => ({
+                            ...prev,
+                            [item.id]: true,
+                          }))
+                        }
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-1.5 text-muted-copy">
+                        <Package className="w-8 h-8 opacity-60" />
+                        <span className="text-[11px] font-medium">
+                          No product photo
+                        </span>
+                      </div>
+                    )}
+
+                    {discountPct > 0 && (
+                      <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#112A22] text-[#D4F358] text-[11px] font-bold tracking-wide shadow-sm">
+                        {discountPct}% OFF
+                      </span>
+                    )}
+
+                    <div className="absolute top-3 right-3">
+                      <StatusBadge
+                        label={item.in_stock ? "in stock" : "out of stock"}
+                        tone={item.in_stock ? "success" : "warning"}
+                      />
+                    </div>
                   </div>
-                  <StatusBadge
-                    label={item.in_stock ? "in stock" : "out of stock"}
-                    tone={item.in_stock ? "success" : "warning"}
-                  />
+
+                  <div className="p-5 space-y-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
+                        {item.category} · SKU {item.sku}
+                      </p>
+                      <h3 className="text-base font-bold text-forest mt-0.5 break-words">
+                        {item.title}
+                      </h3>
+                    </div>
+
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-lg font-bold text-forest">
+                        {item.currency}{" "}
+                        {Number.isFinite(sellingNum)
+                          ? sellingNum.toLocaleString(undefined, {
+                              maximumFractionDigits: 2,
+                            })
+                          : String(item.price)}
+                      </span>
+                      {mrp && discountPct > 0 && (
+                        <>
+                          <span className="text-xs text-muted-copy line-through">
+                            {item.currency}{" "}
+                            {mrp.toLocaleString(undefined, {
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                          <span className="text-[11px] font-semibold text-[#1B6B3A] bg-soft-green px-2 py-0.5 rounded-full">
+                            Save {item.currency}{" "}
+                            {(mrp - sellingNum).toLocaleString(undefined, {
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {cleanDescription && (
+                      <p className="text-xs text-slate-copy line-clamp-2 leading-relaxed">
+                        {cleanDescription}
+                      </p>
+                    )}
+
+                    <a
+                      href={item.product_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-forest hover:underline break-all"
+                    >
+                      <span>Product link</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                    </a>
+                  </div>
                 </div>
 
-                <p className="text-lg font-bold text-forest">
-                  {item.currency}{" "}
-                  {Number.isFinite(Number(item.price))
-                    ? Number(item.price).toLocaleString(undefined, {
-                        maximumFractionDigits: 2,
-                      })
-                    : String(item.price)}
-                </p>
-
-                {item.description && (
-                  <p className="text-xs text-slate-copy line-clamp-2 leading-relaxed">
-                    {item.description}
-                  </p>
+                {canEdit && (
+                  <div className="px-5 pb-5 flex flex-wrap items-center gap-2 pt-3 border-t border-border-subtle">
+                    <Button
+                      size="sm"
+                      onClick={() => setCampaignTarget(item)}
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Generate Ad
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => openEditDrawer(item)}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setDeleteTarget(item)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-[#9E2A2B]" />
+                    </Button>
+                  </div>
                 )}
-
-                <a
-                  href={item.product_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-forest hover:underline break-all"
-                >
-                  <span>Product link</span>
-                  <ExternalLink className="w-3 h-3 shrink-0" />
-                </a>
-              </div>
-
-              {canEdit && (
-                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-border-subtle">
-                  <Button
-                    size="sm"
-                    onClick={() => setCampaignTarget(item)}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Generate Ad
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => openEditDrawer(item)}
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setDeleteTarget(item)}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-[#9E2A2B]" />
-                  </Button>
-                </div>
-              )}
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
+        )
       ) : (
         <Card className="p-8 text-center space-y-3">
           <div className="w-11 h-11 rounded-[12px] bg-soft-green text-forest flex items-center justify-center mx-auto">
@@ -529,10 +1006,10 @@ export default function ProductsPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="pr-price" className="block text-xs font-medium text-forest mb-1">
-                Price
+                Selling price
               </label>
               <input
                 id="pr-price"
@@ -543,6 +1020,21 @@ export default function ProductsPage() {
                 placeholder="2999"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
+                className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+              />
+            </div>
+            <div>
+              <label htmlFor="pr-mrp" className="block text-xs font-medium text-forest mb-1">
+                Original MRP (optional)
+              </label>
+              <input
+                id="pr-mrp"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="4999"
+                value={comparePrice}
+                onChange={(e) => setComparePrice(e.target.value)}
                 className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
               />
             </div>
@@ -564,6 +1056,15 @@ export default function ProductsPage() {
             </div>
           </div>
 
+          {Number(comparePrice) > Number(price) && Number(price) >= 0 && price.trim() && (
+            <div className="px-3 py-2 rounded-[10px] bg-soft-green border border-light-green text-xs font-semibold text-forest flex items-center justify-between">
+              <span>Live offer badge preview:</span>
+              <span className="px-2 py-0.5 rounded-full bg-[#112A22] text-[#D4F358] text-[11px]">
+                {Math.round(((Number(comparePrice) - Number(price)) / Number(comparePrice)) * 100)}% OFF
+              </span>
+            </div>
+          )}
+
           <div>
             <label htmlFor="pr-url" className="block text-xs font-medium text-forest mb-1">
               Product URL
@@ -579,18 +1080,127 @@ export default function ProductsPage() {
             />
           </div>
 
-          <div>
-            <label htmlFor="pr-img" className="block text-xs font-medium text-forest mb-1">
-              Image URL (optional)
-            </label>
-            <input
-              id="pr-img"
-              type="url"
-              placeholder="https://yourstore.com/images/shoe.jpg"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
-            />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="block text-xs font-medium text-forest">
+                Product photo (optional)
+              </span>
+              <div className="inline-flex rounded-[8px] border border-border-subtle bg-offwhite p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setImageMode("url")}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
+                    imageMode === "url"
+                      ? "bg-surface text-forest shadow-2xs"
+                      : "text-slate-copy hover:text-forest"
+                  }`}
+                >
+                  <Link2 className="w-3 h-3" />
+                  Image URL
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImageMode("upload")}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
+                    imageMode === "upload"
+                      ? "bg-surface text-forest shadow-2xs"
+                      : "text-slate-copy hover:text-forest"
+                  }`}
+                >
+                  <ImagePlus className="w-3 h-3" />
+                  Upload Photo
+                </button>
+              </div>
+            </div>
+
+            {imageMode === "url" ? (
+              <div className="space-y-2">
+                <input
+                  id="pr-img"
+                  type="url"
+                  placeholder="https://yourstore.com/images/shoe.jpg"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
+                />
+                {imageUrl.trim() && (
+                  <div className="h-28 w-full rounded-[10px] border border-border-subtle bg-offwhite overflow-hidden flex items-center justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imageUrl.trim()}
+                      alt="Product preview"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <label className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-[10px] border border-dashed border-border-subtle bg-offwhite/70 hover:border-forest cursor-pointer transition-colors">
+                  <ImagePlus className="w-5 h-5 text-forest/75" />
+                  <span className="text-xs font-medium text-forest">
+                    Choose product photo from device
+                  </span>
+                  <span className="text-[11px] text-muted-copy">
+                    PNG, JPG, WebP
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setIsCompressingImage(true);
+                      setDrawerError(null);
+                      try {
+                        const result = await compressProductImage(file);
+                        if (uploadPreviewUrl) {
+                          URL.revokeObjectURL(uploadPreviewUrl);
+                        }
+                        setUploadPreviewUrl(result.previewUrl);
+                        setUploadStats(
+                          `Optimized: ${result.originalSizeKb} KB → ${result.compressedSizeKb} KB (${result.width}×${result.height} WebP)`
+                        );
+                      } catch (err) {
+                        setDrawerError(
+                          err instanceof Error
+                            ? err.message
+                            : "Unable to optimize selected image."
+                        );
+                      } finally {
+                        setIsCompressingImage(false);
+                      }
+                    }}
+                  />
+                </label>
+                {isCompressingImage && (
+                  <p className="text-[11px] text-slate-copy">
+                    Compressing image to WebP...
+                  </p>
+                )}
+                {uploadPreviewUrl && (
+                  <div className="space-y-1.5">
+                    <div className="h-28 w-full rounded-[10px] border border-border-subtle bg-offwhite overflow-hidden flex items-center justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={uploadPreviewUrl}
+                        alt="Selected upload preview"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    {uploadStats && (
+                      <p className="text-[11px] font-medium text-[#1B6B3A] bg-soft-green border border-light-green rounded-[8px] px-2.5 py-1">
+                        {uploadStats}
+                      </p>
+                    )}
+                  </div>
+                )}
+                <p className="text-[11px] text-[#8A5300] bg-[#FEF6E6] border border-[#F5D99B] rounded-[8px] px-2.5 py-1.5">
+                  Direct file upload needs a backend media upload endpoint (<code className="font-mono">/api/v1/uploads</code>). Until then, please paste an <code className="font-mono">https://</code> URL under <strong>Image URL</strong> to save to the database.
+                </p>
+              </div>
+            )}
           </div>
 
           <div>
