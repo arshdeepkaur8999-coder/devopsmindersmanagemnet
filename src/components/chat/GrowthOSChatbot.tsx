@@ -3,12 +3,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowUpRight,
   Compass,
+  Loader2,
   RotateCcw,
   SendHorizontal,
   X,
 } from "lucide-react";
+import { apiRequest } from "@/lib/api-client";
+import type { AssistantChatResponse } from "@/lib/api-types";
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 function GrowthOSRobotAvatar({ className = "w-7 h-7" }: { className?: string }) {
@@ -20,7 +24,6 @@ function GrowthOSRobotAvatar({ className = "w-7 h-7" }: { className?: string }) 
       className={className}
       aria-hidden="true"
     >
-      {/* Background badge */}
       <rect width="40" height="40" rx="12" fill="#112A22" />
       <rect
         x="0.75"
@@ -32,18 +35,10 @@ function GrowthOSRobotAvatar({ className = "w-7 h-7" }: { className?: string }) 
         strokeOpacity="0.45"
         strokeWidth="1.5"
       />
-      {/* Antenna */}
-      <path
-        d="M20 7.5V11"
-        stroke="#D4F358"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
+      <path d="M20 7.5V11" stroke="#D4F358" strokeWidth="2" strokeLinecap="round" />
       <circle cx="20" cy="6.5" r="2" fill="#D4F358" />
-      {/* Side ear nodes */}
       <rect x="6.5" y="18" width="2.5" height="7" rx="1.25" fill="#D4F358" fillOpacity="0.85" />
       <rect x="31" y="18" width="2.5" height="7" rx="1.25" fill="#D4F358" fillOpacity="0.85" />
-      {/* Robot head */}
       <rect
         x="9.5"
         y="11.5"
@@ -55,12 +50,9 @@ function GrowthOSRobotAvatar({ className = "w-7 h-7" }: { className?: string }) 
         strokeOpacity="0.9"
         strokeWidth="1.6"
       />
-      {/* Visor */}
       <rect x="12.5" y="16" width="15" height="7.5" rx="3.75" fill="#0B1C16" />
-      {/* Glowing lime eyes */}
       <circle cx="16.5" cy="19.75" r="1.75" fill="#D4F358" />
       <circle cx="23.5" cy="19.75" r="1.75" fill="#D4F358" />
-      {/* Friendly smile / circuit bar */}
       <path
         d="M16.5 26.5C17.6 27.4 22.4 27.4 23.5 26.5"
         stroke="#D4F358"
@@ -76,25 +68,20 @@ interface NavAction {
   href: string;
 }
 
-interface StatTile {
-  label: string;
-  value: string;
-  sub?: string;
-}
-
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   title?: string;
   body?: string;
   steps?: string[];
-  stats?: StatTile[];
   actions?: NavAction[];
   navigatedTo?: string;
+  isError?: boolean;
 }
 
 const ROUTE_LABELS: Record<string, string> = {
   "/dashboard": "Overview",
+  "/products": "Products",
   "/content": "Content Studio",
   "/calendar": "Calendar",
   "/research": "Market Research",
@@ -104,29 +91,20 @@ const ROUTE_LABELS: Record<string, string> = {
 };
 
 const QUICK_PROMPTS = [
-  "Workspace status",
-  "How to publish?",
-  "Go to Leads",
-  "Go to Calendar",
-  "Setup checklist",
+  "Summarize my workspace",
+  "How do I publish content?",
+  "What products do we have?",
+  "How do I track leads?",
 ];
 
 export function GrowthOSChatbot() {
   const pathname = usePathname();
   const router = useRouter();
-  const {
-    user,
-    activeWorkspace,
-    contentItems,
-    leads,
-    researchReports,
-    integrations,
-    brand,
-    dashboardSummary,
-  } = useWorkspace();
+  const { user, activeWorkspace } = useWorkspace();
 
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
+  const [isSending, setIsSending] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -144,11 +122,11 @@ export function GrowthOSChatbot() {
       id: "welcome",
       role: "assistant",
       title: `Hi ${user?.name?.split(" ")[0] ?? "there"}, I'm GrowthOS AI`,
-      body: `You're on ${currentPageLabel} in ${activeWorkspace.name}. Ask me to navigate anywhere, check live workspace counts, or guide you step-by-step.`,
+      body: `Connected to ${activeWorkspace.name} (${currentPageLabel}). Ask anything about your products, content, leads, or workflows.`,
       actions: [
         { label: "Overview", href: "/dashboard" },
+        { label: "Products", href: "/products" },
         { label: "Content Studio", href: "/content" },
-        { label: "Calendar", href: "/calendar" },
         { label: "Leads & CRM", href: "/leads" },
       ],
     }),
@@ -164,7 +142,7 @@ export function GrowthOSChatbot() {
         behavior: "smooth",
       });
     }
-  }, [visibleMessages.length, isOpen]);
+  }, [visibleMessages.length, isSending, isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -173,287 +151,86 @@ export function GrowthOSChatbot() {
     }
   }, [isOpen]);
 
-  const navigateTo = (href: string, closePanel = true) => {
+  const navigateTo = (href: string) => {
     router.push(href);
-    if (closePanel) {
-      setIsOpen(false);
-    }
+    setIsOpen(false);
   };
 
-  const buildReply = (rawQuery: string): ChatMessage => {
-    const q = rawQuery.toLowerCase().trim();
-    const id = nextId("msg");
-
-    const draftCount = contentItems.filter((c) => c.status === "draft").length;
-    const awaitingCount = contentItems.filter(
-      (c) => c.status === "awaiting_approval"
-    ).length;
-    const approvedCount = contentItems.filter(
-      (c) => c.status === "approved"
-    ).length;
-    const scheduledCount = contentItems.filter(
-      (c) => c.status === "scheduled"
-    ).length;
-    const publishedCount = contentItems.filter(
-      (c) => c.status === "published"
-    ).length;
-    const connectedIntegrations = integrations.filter(
-      (i) => i.status === "connected"
-    ).length;
-    const followUpsDue =
-      dashboardSummary?.leads.follow_ups_due ??
-      leads.filter((l) => Boolean(l.next_follow_up_at)).length;
-
-    const wantsNavigation =
-      /\b(go to|open|navigate|show page|kholo|jao|le chalo|switch to|visit)\b/.test(
-        q
-      );
-
-    // 1. Direct Navigation (navigates and closes panel so user sees the page)
-    if (wantsNavigation) {
-      if (/\b(overview|dashboard|home)\b/.test(q)) {
-        navigateTo("/dashboard", true);
-        return {
-          id,
-          role: "assistant",
-          navigatedTo: "Overview",
-          title: "Overview Dashboard",
-          body: `Opened Overview for ${activeWorkspace.name}.`,
-          stats: [
-            { label: "Drafts", value: String(draftCount) },
-            { label: "Approved", value: String(approvedCount) },
-            { label: "Total Leads", value: String(leads.length) },
-            { label: "Follow-ups Due", value: String(followUpsDue) },
-          ],
-          actions: [{ label: "Content Studio", href: "/content" }],
-        };
-      }
-      if (/\b(content|studio|draft|post)\b/.test(q)) {
-        navigateTo("/content", true);
-        return {
-          id,
-          role: "assistant",
-          navigatedTo: "Content Studio",
-          title: "Content Studio Guide",
-          body: "Create, edit, and approve workspace posts here:",
-          steps: [
-            "Click Manual draft to enter Title, Platform, and Body.",
-            "Edit copy anytime and click Save to store changes.",
-            "Click Submit for Approval, then Approve to unlock scheduling.",
-          ],
-          actions: [{ label: "Go to Calendar", href: "/calendar" }],
-        };
-      }
-      if (/\b(calendar|schedule|publishing)\b/.test(q)) {
-        navigateTo("/calendar", true);
-        return {
-          id,
-          role: "assistant",
-          navigatedTo: "Calendar",
-          title: "Publishing Calendar",
-          body: "Manage your scheduled queue and timezones:",
-          steps: [
-            "Select an approved post from the list.",
-            "Pick a date & time and confirm Schedule.",
-            "Use Reschedule or Cancel anytime without losing the draft.",
-          ],
-          actions: [{ label: "Content Studio", href: "/content" }],
-        };
-      }
-      if (/\b(lead|leads|crm|follow)\b/.test(q)) {
-        navigateTo("/leads", true);
-        return {
-          id,
-          role: "assistant",
-          navigatedTo: "Leads & CRM",
-          title: "Leads & CRM Guide",
-          body: "Track prospects and follow-up tasks:",
-          steps: [
-            "Click Add Lead to save contact, company, and follow-up date.",
-            "Select any lead to update stage (new, qualified, contacted, won).",
-            "Log calls or notes under Log Activity to keep history updated.",
-          ],
-          actions: [{ label: "Overview", href: "/dashboard" }],
-        };
-      }
-      if (/\b(research|market|report)\b/.test(q)) {
-        navigateTo("/research", true);
-        return {
-          id,
-          role: "assistant",
-          navigatedTo: "Market Research",
-          title: "Market Research",
-          body: `You currently have ${researchReports.length} research report(s) in this workspace. New AI research generation requires a research API key configured on the backend.`,
-          actions: [{ label: "Content Studio", href: "/content" }],
-        };
-      }
-      if (/\b(analytics|metric|stats|csv|export)\b/.test(q)) {
-        navigateTo("/analytics", true);
-        return {
-          id,
-          role: "assistant",
-          navigatedTo: "Analytics",
-          title: "Analytics & Exports",
-          body: "Switch between 7d, 30d, and 90d ranges and click Export CSV to download workspace metrics.",
-          actions: [{ label: "Settings", href: "/settings" }],
-        };
-      }
-      if (
-        /\b(setting|settings|brand|integration|team|member|plan|profile)\b/.test(
-          q
-        )
-      ) {
-        navigateTo("/settings", true);
-        return {
-          id,
-          role: "assistant",
-          navigatedTo: "Integrations & Settings",
-          title: "Workspace Settings",
-          body: "Manage Integrations, Brand Profile, Team Members, and Plan & Usage from the tabs at the top.",
-          steps: [
-            "Update Brand Profile with company name, audience, tone, and website.",
-            "Check Integrations for connected social/CRM providers.",
-          ],
-        };
-      }
-    }
-
-    // 2. Live Workspace Status
-    if (
-      /\b(status|summary|overview|data|count|kitne|how many|workspace|report|dikhao|batao)\b/.test(
-        q
-      ) &&
-      !/\b(publish|approve|only approved|no connected|ai|linkedin|checklist|setup)\b/.test(
-        q
-      )
-    ) {
-      return {
-        id,
-        role: "assistant",
-        title: `${activeWorkspace.name} · Live Status`,
-        body: `Role: ${activeWorkspace.role} · Plan: ${activeWorkspace.plan} · ${activeWorkspace.timezone}`,
-        stats: [
-          {
-            label: "Content",
-            value: String(contentItems.length),
-            sub: `${draftCount} draft · ${approvedCount} approved · ${scheduledCount} scheduled`,
-          },
-          {
-            label: "Leads & CRM",
-            value: String(leads.length),
-            sub: `${followUpsDue} follow-ups due`,
-          },
-          {
-            label: "Integrations",
-            value: `${connectedIntegrations}/${integrations.length}`,
-            sub: `${awaitingCount} awaiting · ${publishedCount} published`,
-          },
-          {
-            label: "Brand Profile",
-            value: brand.company_name ? "Configured" : "Pending",
-            sub: brand.company_name || "Add in Settings",
-          },
-        ],
-        actions: [
-          { label: "Content Studio", href: "/content" },
-          { label: "Leads & CRM", href: "/leads" },
-          { label: "Settings", href: "/settings" },
-        ],
-      };
-    }
-
-    // 3. Publish / Approve / LinkedIn Help
-    if (
-      /\b(publish|approve|approved|draft|schedule|linkedin|no connected|only approved|error|kyu|kyun|nahi ho)\b/.test(
-        q
-      )
-    ) {
-      return {
-        id,
-        role: "assistant",
-        title: "Publishing & Approval Workflow",
-        body: "Follow these steps to move a post from draft to scheduled or published:",
-        steps: [
-          "Create a Manual draft in Content Studio and click Save.",
-          "Click Submit for Approval, then Approve (avoid editing after approval, or it may return to draft).",
-          "Schedule on Calendar, or use Publish Now once a LinkedIn account is connected in Settings.",
-          "Note: Live LinkedIn connect, AI Generate, and Research require backend API keys on Render.",
-        ],
-        actions: [
-          { label: "Content Studio", href: "/content" },
-          { label: "Calendar", href: "/calendar" },
-          { label: "Settings", href: "/settings" },
-        ],
-      };
-    }
-
-    // 4. Leads Guide
-    if (/\b(lead|crm|follow|outreach|client|contact)\b/.test(q)) {
-      return {
-        id,
-        role: "assistant",
-        title: "Managing Leads & Follow-ups",
-        body: `You currently have ${leads.length} lead(s) and ${followUpsDue} follow-up(s) due.`,
-        steps: [
-          "Click Add Lead to enter name, company, email, and next follow-up.",
-          "Open any lead to move its stage (new → qualified → contacted → won).",
-          "Record calls or emails using Log Activity.",
-        ],
-        actions: [{ label: "Open Leads & CRM", href: "/leads" }],
-      };
-    }
-
-    // 5. Setup / Brand / CORS Checklist
-    if (
-      /\b(brand|setting|cors|render|vercel|team|member|integration|profile|checklist|setup)\b/.test(
-        q
-      )
-    ) {
-      return {
-        id,
-        role: "assistant",
-        title: "Workspace & Deployment Checklist",
-        body: "Everything needed for full live functionality:",
-        steps: [
-          "Complete Brand Profile (company, audience, tone, services) in Settings.",
-          "Backend CORS_ORIGINS on Render must include https://devopsmindersmanagemnet.vercel.app.",
-          "AI Drafts & Outreach need OPENAI_API_KEY; LinkedIn Publishing needs LinkedIn OAuth credentials on Render.",
-        ],
-        actions: [{ label: "Open Settings", href: "/settings" }],
-      };
-    }
-
-    // 6. Default Help
-    return {
-      id,
-      role: "assistant",
-      title: `Need help on ${currentPageLabel}?`,
-      body: "Try asking for a page (e.g. 'Go to Leads'), check live workspace counts, or jump directly using the shortcuts below:",
-      actions: [
-        { label: "Overview", href: "/dashboard" },
-        { label: "Content Studio", href: "/content" },
-        { label: "Calendar", href: "/calendar" },
-        { label: "Leads & CRM", href: "/leads" },
-        { label: "Settings", href: "/settings" },
-      ],
-    };
+  const normalizeSuggestedRoute = (route?: string | null): string | null => {
+    if (!route) return null;
+    if (route === "/settings/integrations") return "/settings";
+    return ROUTE_LABELS[route] ? route : null;
   };
 
-  const handleSend = (textToSend?: string) => {
+  const handleSend = async (textToSend?: string) => {
     const trimmed = (textToSend ?? input).trim();
-    if (!trimmed) return;
+    if (!trimmed || isSending) return;
 
     const userMsg: ChatMessage = {
       id: nextId("user"),
       role: "user",
       body: trimmed,
     };
-    const reply = buildReply(trimmed);
+    if (!textToSend) setInput("");
+
+    const priorTurns = messages
+      .filter((m) => !m.isError)
+      .slice(-10)
+      .map((m) => ({
+        role: m.role,
+        content: m.body ?? m.title ?? "",
+      }));
 
     setMessages((prev) =>
-      prev.length === 0 ? [welcomeMessage, userMsg, reply] : [...prev, userMsg, reply]
+      prev.length === 0 ? [welcomeMessage, userMsg] : [...prev, userMsg]
     );
-    if (!textToSend) setInput("");
+    setIsSending(true);
+
+    try {
+      const res = await apiRequest<AssistantChatResponse>("/assistant/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          message: trimmed,
+          current_route: pathname,
+          history: priorTurns,
+        }),
+      });
+
+      const mappedRoute = normalizeSuggestedRoute(res.suggested_route);
+      const aiReply: ChatMessage = {
+        id: nextId("msg"),
+        role: "assistant",
+        title: "GrowthOS AI",
+        body: res.reply,
+        steps: res.steps && res.steps.length > 0 ? res.steps : undefined,
+        actions: mappedRoute
+          ? [
+              {
+                label: `Open ${ROUTE_LABELS[mappedRoute] ?? "Page"}`,
+                href: mappedRoute,
+              },
+            ]
+          : undefined,
+      };
+      setMessages((prev) => [...prev, aiReply]);
+    } catch (err) {
+      const errorMsg =
+        err instanceof Error
+          ? err.message
+          : "Unable to reach /api/v1/assistant/chat.";
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId("err"),
+          role: "assistant",
+          isError: true,
+          title: "AI Assistant Error",
+          body: errorMsg,
+        },
+      ]);
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
@@ -541,39 +318,35 @@ export function GrowthOSChatbot() {
                       </div>
                     )}
 
-                    <div className="rounded-[14px] rounded-tl-[4px] bg-white border border-[#E1E6E3] p-3.5 shadow-xs space-y-2.5 break-words [overflow-wrap:anywhere]">
+                    <div
+                      className={`rounded-[14px] rounded-tl-[4px] p-3.5 shadow-xs space-y-2.5 break-words [overflow-wrap:anywhere] border ${
+                        msg.isError
+                          ? "bg-[#FDECEC] border-[#F4C2C2] text-[#9E2A2B]"
+                          : "bg-white border-[#E1E6E3]"
+                      }`}
+                    >
                       {msg.title && (
-                        <p className="text-[13px] font-semibold text-[#112A22] leading-snug">
-                          {msg.title}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          {msg.isError && (
+                            <AlertCircle className="w-3.5 h-3.5 text-[#9E2A2B] shrink-0" />
+                          )}
+                          <p
+                            className={`text-[13px] font-semibold leading-snug ${
+                              msg.isError ? "text-[#9E2A2B]" : "text-[#112A22]"
+                            }`}
+                          >
+                            {msg.title}
+                          </p>
+                        </div>
                       )}
                       {msg.body && (
-                        <p className="text-[12.5px] text-[#4A5A53] leading-[1.55]">
+                        <p
+                          className={`text-[12.5px] leading-[1.55] whitespace-pre-line ${
+                            msg.isError ? "text-[#9E2A2B]" : "text-[#4A5A53]"
+                          }`}
+                        >
                           {msg.body}
                         </p>
-                      )}
-
-                      {msg.stats && msg.stats.length > 0 && (
-                        <div className="grid grid-cols-2 gap-2 pt-0.5">
-                          {msg.stats.map((stat) => (
-                            <div
-                              key={stat.label}
-                              className="rounded-[10px] bg-[#F7F9F7] border border-[#E1E6E3] px-2.5 py-2 min-w-0"
-                            >
-                              <p className="text-[10.5px] font-medium uppercase tracking-wide text-[#6B7A73] truncate">
-                                {stat.label}
-                              </p>
-                              <p className="text-[14px] font-bold text-[#112A22] leading-tight mt-0.5 truncate">
-                                {stat.value}
-                              </p>
-                              {stat.sub && (
-                                <p className="text-[10.5px] text-[#4A5A53] mt-0.5 leading-snug line-clamp-2">
-                                  {stat.sub}
-                                </p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
                       )}
 
                       {msg.steps && msg.steps.length > 0 && (
@@ -599,7 +372,7 @@ export function GrowthOSChatbot() {
                           <button
                             key={`${msg.id}-${act.href}-${act.label}`}
                             type="button"
-                            onClick={() => navigateTo(act.href, true)}
+                            onClick={() => navigateTo(act.href)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[9px] bg-white border border-[#DCE3DF] hover:border-[#112A22] hover:bg-[#112A22] hover:text-white text-[#112A22] text-[11.5px] font-medium transition-colors cursor-pointer shadow-2xs"
                           >
                             <span>{act.label}</span>
@@ -612,9 +385,18 @@ export function GrowthOSChatbot() {
                 </div>
               )
             )}
+            {isSending && (
+              <div className="flex items-center gap-2.5">
+                <GrowthOSRobotAvatar className="w-7 h-7 shrink-0" />
+                <div className="inline-flex items-center gap-2 rounded-[14px] rounded-tl-[4px] bg-white border border-[#E1E6E3] px-3.5 py-2.5 text-xs text-[#4A5A53]">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#112A22]" />
+                  <span>Thinking...</span>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Quick Prompts (wrapped cleanly — no ugly scrollbar) */}
+          {/* Quick Prompts */}
           <div className="px-3.5 py-2.5 border-t border-[#E1E6E3] bg-white flex flex-wrap gap-1.5 shrink-0">
             {QUICK_PROMPTS.map((prompt) => (
               <button
@@ -636,21 +418,22 @@ export function GrowthOSChatbot() {
             }}
             className="p-3 border-t border-[#E1E6E3] bg-white shrink-0"
           >
-            <div className="flex items-center gap-2 rounded-[12px] border border-[#DCE3DF] bg-[#F7F9F7] pl-3 pr-1.5 py-1.5 focus-within:border-[#112A22] focus-within:ring-2 focus-within:ring-[#112A22]/10 transition-all">
+            <div className="flex items-center gap-2 rounded-[12px] border border-[#DCE3DF] bg-[#F7F9F7] pl-3.5 pr-1.5 py-1.5 focus-within:border-[#112A22] focus-within:ring-2 focus-within:ring-[#112A22]/10 transition-all">
               <input
                 ref={inputRef}
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder='Ask anything or "go to leads"...'
-                className="flex-1 min-w-0 bg-transparent text-[13px] text-[#112A22] placeholder:text-[#788780] focus:outline-none"
+                placeholder="Ask GrowthOS AI..."
+                style={{ outline: "none", boxShadow: "none" }}
+                className="flex-1 min-w-0 !bg-transparent !border-0 !shadow-none !outline-none py-1 text-[13px] text-[#112A22] placeholder:text-[#788780]"
               />
               <button
                 type="submit"
-                disabled={!input.trim()}
+                disabled={!input.trim() || isSending}
                 aria-label="Send message"
                 className={`w-8 h-8 rounded-[9px] flex items-center justify-center transition-all shrink-0 ${
-                  input.trim()
+                  input.trim() && !isSending
                     ? "bg-[#112A22] text-[#D4F358] hover:bg-[#193B30] cursor-pointer shadow-xs"
                     : "bg-[#E4EAE6] text-[#6B7A73] cursor-not-allowed"
                 }`}

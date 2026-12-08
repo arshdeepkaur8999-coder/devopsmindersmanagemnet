@@ -11,6 +11,7 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 
 const NAV_ITEMS = [
   { label: "Overview", href: "/dashboard", title: "Overview" },
+  { label: "Products", href: "/products", title: "Product Catalog & Intent" },
   { label: "Content Studio", href: "/content", title: "Content Studio" },
   { label: "Calendar", href: "/calendar", title: "Publishing Calendar" },
   { label: "Market Research", href: "/research", title: "Market Research" },

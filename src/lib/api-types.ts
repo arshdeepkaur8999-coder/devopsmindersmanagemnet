@@ -442,3 +442,46 @@ export interface BrandProfile {
   timezone?: string;
   updated_at?: string | null;
 }
+
+export interface ProductRecord {
+  id: string;
+  workspace_id?: string;
+  sku: string;
+  title: string;
+  category: string;
+  price: string | number;
+  currency: string;
+  image_url?: string | null;
+  product_url: string;
+  description?: string | null;
+  in_stock: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface IntentSummaryItem {
+  product_id: string;
+  title: string;
+  category?: string;
+  views: number;
+  searches?: number;
+  clicks: number;
+  carts?: number;
+  intent_score?: number;
+  top_platform?: Platform | string | null;
+}
+
+export interface IntentSummaryResponse {
+  items?: IntentSummaryItem[];
+  top_products?: IntentSummaryItem[];
+  totals?: Record<string, number>;
+  unique_visitors?: number;
+  by_platform?: Record<string, number>;
+  by_event_type?: Record<string, number>;
+}
+
+export interface AssistantChatResponse {
+  reply: string;
+  steps?: string[];
+  suggested_route?: string | null;
+}

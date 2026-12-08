@@ -610,6 +610,7 @@ export default function ContentStudioPage() {
                         Schedule in Calendar
                       </Link>
                     )}
+                    {/* Temporarily commented out until social OAuth accounts are connected
                     <Button
                       size="sm"
                       disabled={activeDraft.status !== "approved" || isStreaming}
@@ -618,6 +619,7 @@ export default function ContentStudioPage() {
                       <Send className="w-3.5 h-3.5" />
                       {activeDraft.status === "published" ? "Published" : "Publish"}
                     </Button>
+                    */}
                   </div>
                 )}
               </div>

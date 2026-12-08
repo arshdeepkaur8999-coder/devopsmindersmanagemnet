@@ -124,7 +124,7 @@ export async function apiRequest<T>(
 
   const fetchWithTimeout = async (url: string, init: RequestInit): Promise<Response> => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30000);
+    const timer = setTimeout(() => controller.abort(), 60000);
     try {
       return await fetch(url, { ...init, signal: init.signal ?? controller.signal });
     } catch (err) {

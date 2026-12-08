@@ -21,14 +21,18 @@ import type {
   DashboardSummary,
   IntegrationList,
   IntegrationRecord,
+  IntentSummaryItem,
+  IntentSummaryResponse,
   LeadRecord,
   LeadStage,
   MemberUpdateRequest,
   MeResponse,
   OutreachDraftOut,
   PageResponse,
+  Platform,
   PriorityItem,
   PriorityList,
+  ProductRecord,
   RegisterResponse,
   ReportAccepted,
   ResearchReport,
@@ -72,6 +76,9 @@ interface WorkspaceContextValue {
   contentItems: ContentItem[];
   researchReports: ResearchReport[];
   leads: LeadRecord[];
+  products: ProductRecord[];
+  intentSummary: IntentSummaryItem[];
+  productsBackendReady: boolean;
   analyticsProviders: AnalyticsProviderSummary[];
   integrations: IntegrationRecord[];
   brand: BrandProfile;
@@ -146,6 +153,25 @@ interface WorkspaceContextValue {
   refreshIntegration: (id: string) => Promise<void>;
   disconnectIntegration: (id: string) => Promise<void>;
   updateBrandProfile: (brand: BrandProfile) => Promise<void>;
+
+  // Products & Intent (/api/v1/products & /api/v1/events)
+  createProduct: (input: {
+    sku: string;
+    title: string;
+    category: string;
+    price: string | number;
+    currency: string;
+    product_url: string;
+    image_url?: string;
+    description?: string;
+    in_stock: boolean;
+  }) => Promise<ProductRecord>;
+  updateProduct: (id: string, patch: Partial<ProductRecord>) => Promise<void>;
+  deleteProduct: (id: string) => Promise<void>;
+  generateCampaignFromProduct: (
+    productId: string,
+    platforms: Platform[]
+  ) => Promise<ContentItem[]>;
 }
 
 const EMPTY_LIVE_WORKSPACE: WorkspaceInfo = {
@@ -179,6 +205,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [contentItems, setContentItems] = useState<ContentItem[]>([]);
   const [researchReports, setResearchReports] = useState<ResearchReport[]>([]);
   const [leads, setLeads] = useState<LeadRecord[]>([]);
+  const [products, setProducts] = useState<ProductRecord[]>([]);
+  const [intentSummary, setIntentSummary] = useState<IntentSummaryItem[]>([]);
+  const [productsBackendReady, setProductsBackendReady] = useState(false);
   const [integrations, setIntegrations] = useState<IntegrationRecord[]>([]);
   const [brand, setBrand] = useState<BrandProfile>(EMPTY_LIVE_BRAND);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
@@ -239,6 +268,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         summaryRes,
         prioritiesRes,
         activityRes,
+        productsRes,
+        intentRes,
       ] = await Promise.allSettled([
         apiRequest<PageResponse<WorkspaceMember>>(
           `/workspaces/${workspaceId}/members?limit=50`
@@ -251,6 +282,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         apiRequest<DashboardSummary>("/dashboard/summary"),
         apiRequest<PriorityList>("/dashboard/priorities?limit=20"),
         apiRequest<PageResponse<BackendActivityItem>>("/dashboard/activity?limit=20"),
+        apiRequest<PageResponse<ProductRecord>>("/products?limit=50"),
+        apiRequest<IntentSummaryResponse>("/events/summary?days=30&limit=10"),
       ]);
 
       if (membersRes.status === "fulfilled") setMembers(membersRes.value.items);
@@ -278,6 +311,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (summaryRes.status === "fulfilled") setDashboardSummary(summaryRes.value);
       if (prioritiesRes.status === "fulfilled") {
         setDashboardPriorities(prioritiesRes.value.items);
+      }
+      if (productsRes.status === "fulfilled") {
+        setProducts(productsRes.value.items ?? []);
+        setProductsBackendReady(true);
+      } else {
+        setProducts([]);
+        setProductsBackendReady(false);
+      }
+      if (intentRes.status === "fulfilled") {
+        setIntentSummary(
+          intentRes.value.top_products ?? intentRes.value.items ?? []
+        );
+      } else {
+        setIntentSummary([]);
       }
       if (activityRes.status === "fulfilled") {
         const formatAction = (action: string, entityType: string) => {
@@ -447,6 +494,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setContentItems([]);
       setResearchReports([]);
       setLeads([]);
+      setProducts([]);
+      setIntentSummary([]);
+      setProductsBackendReady(false);
       setIntegrations([]);
       setBrand(EMPTY_LIVE_BRAND);
       setActivity([]);
@@ -472,6 +522,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setContentItems([]);
       setResearchReports([]);
       setLeads([]);
+      setProducts([]);
+      setIntentSummary([]);
       setIntegrations([]);
       setActivity([]);
       setDashboardSummary(null);
@@ -1261,6 +1313,66 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const createProduct = async (input: {
+    sku: string;
+    title: string;
+    category: string;
+    price: string | number;
+    currency: string;
+    product_url: string;
+    image_url?: string;
+    description?: string;
+    in_stock: boolean;
+  }): Promise<ProductRecord> => {
+    const created = await apiRequest<ProductRecord>("/products", {
+      method: "POST",
+      idempotencyKey: createIdempotencyKey("prod"),
+      body: JSON.stringify(input),
+    });
+    setProducts((prev) => [created, ...prev]);
+    setProductsBackendReady(true);
+    logActivity(`Added product "${created.title}" (${created.sku})`, "settings");
+    return created;
+  };
+
+  const updateProduct = async (id: string, patch: Partial<ProductRecord>) => {
+    const updated = await apiRequest<ProductRecord>(`/products/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+    setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
+    logActivity(`Updated product "${updated.title}"`, "settings");
+  };
+
+  const deleteProduct = async (id: string) => {
+    await apiRequest(`/products/${id}`, { method: "DELETE" });
+    setProducts((prev) => prev.filter((p) => p.id !== id));
+    logActivity("Removed product from catalog", "settings");
+  };
+
+  const generateCampaignFromProduct = async (
+    productId: string,
+    platforms: Platform[]
+  ): Promise<ContentItem[]> => {
+    const res = await apiRequest<{ items?: ContentItem[] } | ContentItem[]>(
+      `/products/${productId}/generate-campaign`,
+      {
+        method: "POST",
+        idempotencyKey: createIdempotencyKey("camp"),
+        body: JSON.stringify({ platforms }),
+      }
+    );
+    const createdItems = Array.isArray(res) ? res : (res.items ?? []);
+    if (createdItems.length > 0) {
+      setContentItems((prev) => [...createdItems, ...prev]);
+    }
+    logActivity(
+      `Generated ${createdItems.length} product campaign draft(s)`,
+      "content"
+    );
+    return createdItems;
+  };
+
   return (
     <WorkspaceContext.Provider
       value={{
@@ -1284,6 +1396,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         contentItems,
         researchReports,
         leads,
+        products,
+        intentSummary,
+        productsBackendReady,
         analyticsProviders,
         integrations,
         brand,
@@ -1317,6 +1432,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         refreshIntegration,
         disconnectIntegration,
         updateBrandProfile,
+        createProduct,
+        updateProduct,
+        deleteProduct,
+        generateCampaignFromProduct,
       }}
     >
       {children}

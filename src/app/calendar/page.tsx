@@ -266,6 +266,7 @@ export default function PublishingCalendarPage() {
                       </Button>
                     )}
                   </div>
+                  {/* Temporarily commented out until social OAuth accounts are connected
                   {liveSelected.status === "approved" && (
                     <Button
                       size="sm"
@@ -293,6 +294,7 @@ export default function PublishingCalendarPage() {
                       Publish now
                     </Button>
                   )}
+                  */}
                 </div>
               )}
             </>
