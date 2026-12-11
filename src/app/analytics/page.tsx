@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Download, Plug, RefreshCw } from "lucide-react";
+import { BarChart3, Download, Plug, RefreshCw, TrendingUp } from "lucide-react";
 import {
   Button,
   Card,
@@ -15,7 +15,8 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 const RANGE_MULT: Record<string, number> = { "7d": 0.3, "30d": 1, "90d": 2.7 };
 
 export default function AnalyticsPage() {
-  const { analyticsProviders, syncAnalytics } = useWorkspace();
+  const { analyticsProviders, contentItems, leads, products, syncAnalytics } =
+    useWorkspace();
   const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d">("30d");
   const [isSyncing, setIsSyncing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -154,6 +155,143 @@ export default function AnalyticsPage() {
           caption={hubspot?.connected ? "HubSpot CRM synced" : "Not connected"}
           href="/settings"
         />
+      </section>
+
+      {/* Live Workspace Visual Charts (100% real database data) */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Content Pipeline Bar Chart */}
+        <Card className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-forest flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-forest" />
+                Content Pipeline Breakdown
+              </h2>
+              <p className="text-xs text-slate-copy mt-0.5">
+                Live distribution across {contentItems.length} workspace post(s)
+              </p>
+            </div>
+            <Link
+              href="/content"
+              className="text-xs font-semibold text-forest hover:underline"
+            >
+              Open Studio →
+            </Link>
+          </div>
+
+          <div className="space-y-3">
+            {[
+              { label: "Drafts", count: contentItems.filter((c) => c.status === "draft").length, color: "bg-[#94A39B]" },
+              { label: "In Review", count: contentItems.filter((c) => c.status === "awaiting_approval").length, color: "bg-[#EAB308]" },
+              { label: "Approved", count: contentItems.filter((c) => c.status === "approved").length, color: "bg-[#22C55E]" },
+              { label: "Scheduled", count: contentItems.filter((c) => c.status === "scheduled").length, color: "bg-[#112A22]" },
+              { label: "Published", count: contentItems.filter((c) => c.status === "published").length, color: "bg-[#D4F358]" },
+            ].map((row) => {
+              const pct =
+                contentItems.length > 0
+                  ? Math.round((row.count / contentItems.length) * 100)
+                  : 0;
+              return (
+                <div key={row.label} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-forest">{row.label}</span>
+                    <span className="font-semibold text-slate-copy">
+                      {row.count} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full rounded-full bg-offwhite border border-border-subtle overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${row.color}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pt-3 border-t border-border-subtle flex flex-wrap gap-2">
+            {(["linkedin", "instagram", "facebook", "website"] as const).map((plat) => {
+              const count = contentItems.filter((c) => c.platform === plat).length;
+              return (
+                <span
+                  key={plat}
+                  className="px-2.5 py-1 rounded-full bg-offwhite border border-border-subtle text-[11px] font-medium text-forest capitalize"
+                >
+                  {plat}: <strong>{count}</strong>
+                </span>
+              );
+            })}
+          </div>
+        </Card>
+
+        {/* Leads & CRM Funnel Chart */}
+        <Card className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-forest flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-forest" />
+                Leads &amp; CRM Funnel
+              </h2>
+              <p className="text-xs text-slate-copy mt-0.5">
+                {leads.length} lead(s) · {products.length} catalog product(s)
+              </p>
+            </div>
+            <Link
+              href="/leads"
+              className="text-xs font-semibold text-forest hover:underline"
+            >
+              Open CRM →
+            </Link>
+          </div>
+
+          <div className="space-y-3">
+            {[
+              { label: "New / Researched", count: leads.filter((l) => l.status === "new" || l.status === "researched").length },
+              { label: "Contacted / Replied", count: leads.filter((l) => l.status === "contact_drafted" || l.status === "contacted" || l.status === "replied").length },
+              { label: "Qualified", count: leads.filter((l) => l.status === "qualified").length },
+              { label: "Proposal", count: leads.filter((l) => l.status === "proposal").length },
+              { label: "Won", count: leads.filter((l) => l.status === "won").length },
+            ].map((stage, idx) => {
+              const pct =
+                leads.length > 0
+                  ? Math.round((stage.count / leads.length) * 100)
+                  : 0;
+              const barColors = [
+                "bg-[#112A22]/40",
+                "bg-[#112A22]/60",
+                "bg-[#112A22]/80",
+                "bg-[#112A22]",
+                "bg-[#22C55E]",
+              ];
+              return (
+                <div key={stage.label} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-forest">{stage.label}</span>
+                    <span className="font-semibold text-slate-copy">
+                      {stage.count} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full rounded-full bg-offwhite border border-border-subtle overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${barColors[idx]}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pt-3 border-t border-border-subtle flex items-center justify-between text-xs">
+            <span className="text-slate-copy">Workspace Win Rate</span>
+            <span className="px-2.5 py-1 rounded-full bg-soft-green border border-light-green font-bold text-forest">
+              {leads.length > 0
+                ? `${Math.round((leads.filter((l) => l.status === "won").length / leads.length) * 100)}%`
+                : "0%"}
+            </span>
+          </div>
+        </Card>
       </section>
 
       {/* Channel Breakdown Table */}

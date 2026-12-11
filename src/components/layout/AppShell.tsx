@@ -4,7 +4,24 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronsUpDown, HelpCircle, Loader2, LogOut, Menu, Plus, Search, X } from "lucide-react";
+import {
+  BarChart3,
+  Calendar,
+  ChevronsUpDown,
+  FileText,
+  Globe,
+  HelpCircle,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  Menu,
+  Package,
+  Plus,
+  Search,
+  Settings,
+  Users,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/Primitives";
 import { GrowthOSChatbot } from "@/components/chat/GrowthOSChatbot";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -23,6 +40,17 @@ const NAV_ITEMS = [
     title: "Integrations & Brand Settings",
   },
 ];
+
+const NAV_ICONS: Record<string, React.ReactNode> = {
+  "/dashboard": <LayoutDashboard className="w-4 h-4 shrink-0" />,
+  "/products": <Package className="w-4 h-4 shrink-0" />,
+  "/content": <FileText className="w-4 h-4 shrink-0" />,
+  "/calendar": <Calendar className="w-4 h-4 shrink-0" />,
+  "/research": <Globe className="w-4 h-4 shrink-0" />,
+  "/leads": <Users className="w-4 h-4 shrink-0" />,
+  "/analytics": <BarChart3 className="w-4 h-4 shrink-0" />,
+  "/settings": <Settings className="w-4 h-4 shrink-0" />,
+};
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -172,7 +200,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Navigation */}
-      <nav aria-label="Main navigation" className="flex-1 px-4 space-y-1.5">
+      <nav
+        aria-label="Main navigation"
+        className="flex-1 min-h-0 overflow-y-auto px-3 py-1 space-y-1"
+      >
         {NAV_ITEMS.map((item) => {
           const active =
             pathname === item.href ||
@@ -184,18 +215,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               onClick={() => setMobileOpen(false)}
               aria-current={active ? "page" : undefined}
-              className={`relative flex items-center rounded-[10px] px-4 min-h-[42px] text-[15px] transition-colors duration-100 ${
+              className={`relative flex items-center gap-2.5 rounded-[10px] px-3.5 min-h-[38px] text-[14px] transition-colors duration-100 ${
                 active
                   ? "bg-[#DFF0E3] text-forest font-semibold"
-                  : "text-slate-copy hover:bg-offwhite hover:text-forest font-normal"
+                  : "text-slate-copy hover:bg-offwhite hover:text-forest font-medium"
               }`}
             >
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute left-0 top-1.5 bottom-1.5 w-[4px] rounded-full bg-forest"
+                  className="absolute left-0 top-1.5 bottom-1.5 w-[3.5px] rounded-full bg-forest"
                 />
               )}
+              <span className={active ? "text-forest" : "text-slate-copy/80"}>
+                {NAV_ICONS[item.href]}
+              </span>
               <span className="truncate">{item.label}</span>
             </Link>
           );
@@ -203,7 +237,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Multi-Tenant Workspace Switcher */}
-      <div className="p-4 space-y-2 border-t border-border-subtle">
+      <div className="p-3.5 space-y-2 border-t border-border-subtle shrink-0 bg-surface">
         <div className="flex items-center justify-between">
           <label
             htmlFor="workspace-switcher"
@@ -283,7 +317,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-[248px] bg-surface border-r border-border-subtle shrink-0">
+      <aside className="hidden md:flex flex-col w-[244px] bg-surface border-r border-border-subtle shrink-0 sticky top-0 h-[100dvh] overflow-hidden">
         {renderSidebarContent()}
       </aside>
 
@@ -295,7 +329,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-[260px] max-w-[85vw] bg-surface border-r border-border-subtle h-full">
+          <aside className="relative z-10 w-[260px] max-w-[85vw] bg-surface border-r border-border-subtle h-[100dvh] overflow-hidden flex flex-col">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}

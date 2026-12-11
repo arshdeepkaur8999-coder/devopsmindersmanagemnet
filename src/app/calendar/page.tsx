@@ -27,6 +27,7 @@ const STATUS_TONE: Record<
 export default function PublishingCalendarPage() {
   const {
     contentItems,
+    activeWorkspace,
     brand,
     canApproveOrPublish,
     scheduleContent,
@@ -193,17 +194,24 @@ export default function PublishingCalendarPage() {
                   label={liveSelected.status}
                   tone={STATUS_TONE[liveSelected.status]}
                 />
-                <span className="text-xs text-muted-copy">
-                  {liveSelected.platform} · {liveSelected.author_name}
+                <span className="text-xs text-muted-copy capitalize">
+                  {liveSelected.author_name
+                    ? `${liveSelected.platform} · ${liveSelected.author_name}`
+                    : `${liveSelected.platform} · ${liveSelected.format.replace(/_/g, " ")}`}
                 </span>
               </div>
 
-              <h2 className="text-lg font-semibold text-forest">
-                {liveSelected.title}
-              </h2>
-              <p className="text-sm text-slate-copy leading-relaxed">
-                {liveSelected.body}
-              </p>
+              <div className="p-4 rounded-[12px] border border-border-subtle bg-white shadow-2xs space-y-2.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-copy">
+                  Post Preview
+                </p>
+                <h2 className="text-lg font-bold text-forest tracking-tight leading-snug">
+                  {liveSelected.title}
+                </h2>
+                <p className="text-[13.5px] text-[#3B4A43] leading-[1.6] whitespace-pre-line break-words">
+                  {liveSelected.body}
+                </p>
+              </div>
 
               {liveSelected.status === "failed" && (
                 <div className="p-4 rounded-[12px] bg-[#FDECEC] border border-[#F4C2C2] space-y-3">
@@ -229,7 +237,7 @@ export default function PublishingCalendarPage() {
               {canApproveOrPublish && (
                 <div className="pt-4 border-t border-border-subtle space-y-3">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-copy">
-                    Schedule / Reschedule ({brand.timezone})
+                    Schedule / Reschedule ({brand.timezone || activeWorkspace.timezone || "UTC"})
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <input

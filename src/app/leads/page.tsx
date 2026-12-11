@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  ClipboardCheck,
+  Globe,
+  Mail,
+  Plus,
+  Tag,
+} from "lucide-react";
 import {
   Button,
   Card,
@@ -278,16 +287,26 @@ export default function LeadsCrmPage() {
         <Card className="lg:col-span-5 p-5 sm:p-6 space-y-5 min-w-0">
           {selectedLead ? (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-border-subtle">
-                <div>
-                  <h2 className="text-lg font-semibold text-forest">
-                    {selectedLead.contact_name || selectedLead.company}
-                  </h2>
-                  <p className="text-xs text-slate-copy">
-                    {selectedLead.role_title
-                      ? `${selectedLead.role_title} at ${selectedLead.company}`
-                      : selectedLead.company}
-                  </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border-subtle">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-[#112A22] text-[#D4F358] text-xs font-bold flex items-center justify-center shrink-0">
+                    {(selectedLead.contact_name || selectedLead.company || "L")
+                      .split(/\s+/)
+                      .map((w) => w[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-bold text-forest truncate">
+                      {selectedLead.contact_name || selectedLead.company}
+                    </h2>
+                    <p className="text-xs text-slate-copy truncate">
+                      {selectedLead.role_title
+                        ? `${selectedLead.role_title} at ${selectedLead.company}`
+                        : selectedLead.company}
+                    </p>
+                  </div>
                 </div>
                 <select
                   aria-label="Lead stage"
@@ -312,7 +331,7 @@ export default function LeadsCrmPage() {
                       setIsUpdatingStage(false);
                     }
                   }}
-                  className="min-h-[36px] px-2.5 rounded-[10px] border border-border-subtle text-xs font-semibold text-forest"
+                  className="min-h-[36px] px-3 rounded-full border border-border-subtle bg-offwhite text-xs font-semibold text-forest capitalize"
                 >
                   {STAGES.map((st) => (
                     <option key={st} value={st}>
@@ -322,68 +341,120 @@ export default function LeadsCrmPage() {
                 </select>
               </div>
 
-              <div className="space-y-2.5 text-xs">
-                <div>
-                  <span className="font-semibold text-slate-copy uppercase">
-                    Source:{" "}
+              {/* Stage Progress Indicator */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-medium text-muted-copy">
+                  <span>Pipeline Progress</span>
+                  <span className="capitalize font-semibold text-forest">
+                    {selectedLead.status.replace(/_/g, " ")}
                   </span>
-                  <span className="text-forest">{selectedLead.source ?? "manual"}</span>
                 </div>
-                {selectedLead.email && (
-                  <div>
-                    <span className="font-semibold text-slate-copy uppercase">
-                      Email:{" "}
-                    </span>
-                    <a
-                      href={`mailto:${selectedLead.email}`}
-                      className="text-forest underline hover:opacity-80"
-                    >
-                      {selectedLead.email}
-                    </a>
-                  </div>
-                )}
-                {selectedLead.website && (
-                  <div>
-                    <span className="font-semibold text-slate-copy uppercase">
-                      Website:{" "}
-                    </span>
-                    <a
-                      href={selectedLead.website}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-forest underline hover:opacity-80 break-all"
-                    >
-                      {selectedLead.website}
-                    </a>
-                  </div>
-                )}
-                {selectedLead.industry && (
-                  <div>
-                    <span className="font-semibold text-slate-copy uppercase">
-                      Industry:{" "}
-                    </span>
-                    <span className="text-forest">{selectedLead.industry}</span>
-                  </div>
-                )}
-                {selectedLead.verified_need && (
-                  <div>
-                    <span className="font-semibold text-slate-copy uppercase">
-                      Verified need:{" "}
-                    </span>
-                    <span className="text-forest">{selectedLead.verified_need}</span>
-                  </div>
-                )}
-                {selectedLead.fit_rationale && (
-                  <div>
-                    <span className="font-semibold text-slate-copy uppercase">
-                      Fit rationale:{" "}
-                    </span>
-                    <span className="text-slate-copy">
-                      {selectedLead.fit_rationale}
-                    </span>
-                  </div>
-                )}
+                <div className="grid grid-cols-5 gap-1">
+                  {["new", "contacted", "qualified", "proposal", "won"].map((step, i) => {
+                    const stageOrder = ["new", "researched", "contact_drafted", "contacted", "replied", "qualified", "proposal", "won"];
+                    const currentIdx = stageOrder.indexOf(selectedLead.status);
+                    const stepThresholds = [0, 3, 5, 6, 7];
+                    const active = selectedLead.status !== "lost" && currentIdx >= stepThresholds[i];
+                    return (
+                      <div
+                        key={step}
+                        title={step}
+                        className={`h-1.5 rounded-full transition-colors ${
+                          selectedLead.status === "lost"
+                            ? "bg-[#F4C2C2]"
+                            : active
+                              ? "bg-[#112A22]"
+                              : "bg-offwhite border border-border-subtle"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
               </div>
+
+              {/* Structured 2x2 Contact & Company Info Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="p-3 rounded-[10px] border border-border-subtle bg-offwhite/60 flex items-start gap-2.5 min-w-0">
+                  <Mail className="w-3.5 h-3.5 text-forest/70 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-copy">
+                      Email
+                    </p>
+                    {selectedLead.email ? (
+                      <a
+                        href={`mailto:${selectedLead.email}`}
+                        className="font-medium text-forest hover:underline truncate block"
+                      >
+                        {selectedLead.email}
+                      </a>
+                    ) : (
+                      <span className="text-muted-copy">Not provided</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-[10px] border border-border-subtle bg-offwhite/60 flex items-start gap-2.5 min-w-0">
+                  <Globe className="w-3.5 h-3.5 text-forest/70 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-copy">
+                      Website
+                    </p>
+                    {selectedLead.website ? (
+                      <a
+                        href={selectedLead.website}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-forest hover:underline truncate block"
+                      >
+                        {selectedLead.website}
+                      </a>
+                    ) : (
+                      <span className="text-muted-copy">Not provided</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-[10px] border border-border-subtle bg-offwhite/60 flex items-start gap-2.5 min-w-0">
+                  <Building2 className="w-3.5 h-3.5 text-forest/70 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-copy">
+                      Industry
+                    </p>
+                    <p className="font-medium text-forest truncate">
+                      {selectedLead.industry || "Not specified"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-[10px] border border-border-subtle bg-offwhite/60 flex items-start gap-2.5 min-w-0">
+                  <Tag className="w-3.5 h-3.5 text-forest/70 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-copy">
+                      Source
+                    </p>
+                    <p className="font-medium text-forest capitalize truncate">
+                      {selectedLead.source ?? "manual"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {(selectedLead.verified_need || selectedLead.fit_rationale) && (
+                <div className="p-3 rounded-[10px] border border-border-subtle bg-offwhite/40 space-y-1.5 text-xs">
+                  {selectedLead.verified_need && (
+                    <div>
+                      <span className="font-semibold text-forest">Verified need: </span>
+                      <span className="text-slate-copy">{selectedLead.verified_need}</span>
+                    </div>
+                  )}
+                  {selectedLead.fit_rationale && (
+                    <div>
+                      <span className="font-semibold text-forest">Fit rationale: </span>
+                      <span className="text-slate-copy">{selectedLead.fit_rationale}</span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Outreach Draft */}
               <div className="p-4 rounded-[12px] bg-offwhite border border-border-subtle space-y-2.5">

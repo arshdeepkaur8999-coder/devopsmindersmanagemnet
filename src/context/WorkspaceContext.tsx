@@ -327,18 +327,30 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         setIntentSummary([]);
       }
       if (activityRes.status === "fulfilled") {
-        const formatAction = (action: string, entityType: string) => {
+        const formatAction = (action: string) => {
           const map: Record<string, string> = {
             "user.registered": "Workspace account registered",
             "member.invited": "Invited a team member",
             "member.updated": "Updated member permissions",
             "content.created": "Created a content draft",
             "content.updated": "Updated a content draft",
+            "content.submitted": "Submitted content for approval",
             "content.approved": "Approved content for publishing",
+            "content.rejected": "Returned content to draft",
+            "content.scheduled": "Scheduled a post on calendar",
+            "content.schedule_cancelled": "Cancelled scheduled post",
+            "product.created": "Added a product to catalog",
+            "product.updated": "Updated product details",
+            "product.deleted": "Removed a product from catalog",
+            "brand_profile.updated": "Updated Brand Profile",
             "lead.created": "Added a new CRM lead",
+            "lead.updated": "Updated lead stage",
             "research.created": "Started a market research report",
           };
-          return map[action] ?? `${action.replace(/\./g, " ")} (${entityType})`;
+          return (
+            map[action] ??
+            `${action.replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`
+          );
         };
         const formatTimestamp = (iso: string) => {
           const d = new Date(iso);
@@ -353,7 +365,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         setActivity(
           activityRes.value.items.map((a) => ({
             id: a.id,
-            text: a.summary || formatAction(a.action, a.entity_type),
+            text: a.summary || formatAction(a.action),
             meta: `${a.actor_name ?? "Member"} · ${formatTimestamp(a.created_at)}`,
             type:
               a.entity_type === "lead" ||
@@ -372,10 +384,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const syncFromMeAndWorkspaces = async () => {
     const storedWs = getStoredWorkspaceId();
-    const me = await apiRequest<MeResponse>("/auth/me");
+    const [me, wsPage] = await Promise.all([
+      apiRequest<MeResponse>("/auth/me"),
+      apiRequest<PageResponse<WorkspaceOut>>("/workspaces?limit=50"),
+    ]);
     setUser(me.user);
 
-    const wsPage = await apiRequest<PageResponse<WorkspaceOut>>("/workspaces?limit=50");
     const roleByWsId = new Map(
       me.memberships.map((m) => [m.workspace?.id ?? m.workspace_id ?? "", m.role])
     );
@@ -394,7 +408,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           : activeMembershipWsId) || mappedWorkspaces[0].id;
       setActiveWorkspaceId(nextWsId);
       setStoredWorkspaceId(nextWsId);
-      await hydrateLiveWorkspaceData(nextWsId);
+      void hydrateLiveWorkspaceData(nextWsId);
     }
   };
 

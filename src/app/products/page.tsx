@@ -429,25 +429,25 @@ export default function ProductsPage() {
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
             Total Products
           </p>
-          <p className="text-2xl font-bold text-forest mt-1">{products.length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-forest mt-1">{products.length}</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
             In Stock
           </p>
-          <p className="text-2xl font-bold text-[#1B6B3A] mt-1">{inStockCount}</p>
+          <p className="text-xl sm:text-2xl font-bold text-[#1B6B3A] mt-1">{inStockCount}</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
             Out of Stock
           </p>
-          <p className="text-2xl font-bold text-[#9E2A2B] mt-1">{outOfStockCount}</p>
+          <p className="text-xl sm:text-2xl font-bold text-[#9E2A2B] mt-1">{outOfStockCount}</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
             Categories
           </p>
-          <p className="text-2xl font-bold text-forest mt-1">{categoryStats.length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-forest mt-1">{categoryStats.length}</p>
         </Card>
       </div>
 

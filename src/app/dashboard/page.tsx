@@ -466,11 +466,22 @@ export default function DashboardPage() {
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-border-subtle">
+            <ul className="space-y-2.5">
               {activity.slice(0, 6).map((item) => (
-                <li key={item.id} className="py-3 first:pt-0 last:pb-0">
-                  <p className="text-sm font-medium text-forest">{item.text}</p>
-                  <p className="text-xs text-muted-copy mt-0.5">{item.meta}</p>
+                <li
+                  key={item.id}
+                  className="p-3 rounded-[11px] border border-border-subtle bg-white shadow-2xs flex items-start gap-2.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-2 h-2 rounded-full bg-[#112A22] mt-1.5 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-forest leading-snug">
+                      {item.text}
+                    </p>
+                    <p className="text-xs text-muted-copy mt-0.5">{item.meta}</p>
+                  </div>
                 </li>
               ))}
             </ul>
