@@ -1230,17 +1230,18 @@ export default function ProductsPage() {
                         if (uploadPreviewUrl) {
                           URL.revokeObjectURL(uploadPreviewUrl);
                         }
+                        const ext = result.blob.type === "image/jpeg" ? "jpg" : "webp";
                         setUploadPreviewUrl(result.previewUrl);
                         setUploadStats(
-                          `Compressed (${result.originalSizeKb} KB → ${result.compressedSizeKb} KB WebP). Uploading...`
+                          `Compressed (${result.originalSizeKb} KB → ${result.compressedSizeKb} KB ${ext.toUpperCase()}). Uploading...`
                         );
                         const uploaded = await uploadMediaFile(
                           result.blob,
-                          `${(sku || "product").replace(/[^a-zA-Z0-9_-]/g, "")}.webp`
+                          `${(sku || "product").replace(/[^a-zA-Z0-9_-]/g, "")}.${ext}`
                         );
                         setImageUrl(uploaded.url);
                         setUploadStats(
-                          `Uploaded & Ready: ${result.originalSizeKb} KB → ${result.compressedSizeKb} KB (${result.width}×${result.height} WebP)`
+                          `Uploaded & Ready: ${result.originalSizeKb} KB → ${result.compressedSizeKb} KB (${result.width}×${result.height} ${ext.toUpperCase()})`
                         );
                       } catch (err) {
                         setDrawerError(
@@ -1307,6 +1308,7 @@ export default function ProductsPage() {
           <Button
             type="submit"
             className="w-full"
+            disabled={isCompressingImage}
             loading={isSaving}
             loadingText="Saving..."
           >

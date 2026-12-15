@@ -113,11 +113,11 @@ interface WorkspaceContextValue {
   }) => Promise<ContentItem>;
   generateContentDraft: (input: {
     topic: string;
-    audience: string;
+    audience?: string;
     platform: ContentItem["platform"];
     format: ContentItem["format"];
-    tone: string;
-    call_to_action: string;
+    tone?: string;
+    call_to_action?: string;
   }) => Promise<ContentItem>;
   updateContentItem: (id: string, patch: Partial<ContentItem>) => void;
   saveContentItem: (id: string) => Promise<void>;
@@ -777,16 +777,26 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const generateContentDraft = async (input: {
     topic: string;
-    audience: string;
+    audience?: string;
     platform: ContentItem["platform"];
     format: ContentItem["format"];
-    tone: string;
-    call_to_action: string;
+    tone?: string;
+    call_to_action?: string;
   }): Promise<ContentItem> => {
+    const payload = {
+      topic: input.topic.trim(),
+      platform: input.platform,
+      format: input.format,
+      ...(input.audience?.trim() ? { audience: input.audience.trim() } : {}),
+      ...(input.tone?.trim() ? { tone: input.tone.trim() } : {}),
+      ...(input.call_to_action?.trim()
+        ? { call_to_action: input.call_to_action.trim() }
+        : {}),
+    };
     const created = await apiRequest<ContentItem>("/content/generate", {
       method: "POST",
       idempotencyKey: createIdempotencyKey("gen"),
-      body: JSON.stringify(input),
+      body: JSON.stringify(payload),
     });
     setContentItems((prev) => [created, ...prev]);
     logActivity(`Generated AI draft "${created.title}"`, "content");
@@ -1374,17 +1384,23 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     productId: string,
     platforms: Platform[]
   ): Promise<ContentItem[]> => {
-    const res = await apiRequest<{ items?: ContentItem[] } | ContentItem[]>(
-      `/products/${productId}/generate-campaign`,
-      {
-        method: "POST",
-        idempotencyKey: createIdempotencyKey("camp"),
-        body: JSON.stringify({ platforms }),
-      }
-    );
-    const createdItems = Array.isArray(res) ? res : (res.items ?? []);
+    const res = await apiRequest<
+      | { items?: ContentItem[]; drafts?: ContentItem[]; content_items?: ContentItem[] }
+      | ContentItem[]
+    >(`/products/${productId}/generate-campaign`, {
+      method: "POST",
+      idempotencyKey: createIdempotencyKey("camp"),
+      body: JSON.stringify({ platforms }),
+    });
+    const createdItems = Array.isArray(res)
+      ? res
+      : (res.items ?? res.drafts ?? res.content_items ?? []);
     if (createdItems.length > 0) {
       setContentItems((prev) => [...createdItems, ...prev]);
+    } else {
+      void apiRequest<PageResponse<ContentItem>>("/content?limit=50")
+        .then((page) => setContentItems(page.items ?? []))
+        .catch(() => {});
     }
     logActivity(
       `Generated ${createdItems.length} product campaign draft(s)`,

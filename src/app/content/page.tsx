@@ -145,11 +145,11 @@ export default function ContentStudioPage() {
     try {
       const created = await generateContentDraft({
         topic: topic.trim(),
-        audience: audience.trim() || brand.audience || "",
+        audience: audience.trim() || brand.audience || undefined,
         platform,
         format,
-        tone,
-        call_to_action: cta.trim() || brand.default_cta || "",
+        tone: tone.trim() || brand.tone || undefined,
+        call_to_action: cta.trim() || brand.default_cta || undefined,
       });
 
       clearTimers();
