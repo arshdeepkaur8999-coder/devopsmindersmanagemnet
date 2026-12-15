@@ -50,12 +50,24 @@ function resolveImageUrl(raw?: string | null): string | null {
   return trimmed;
 }
 
+function getProductImage(item: ProductRecord): string | null {
+  return (
+    item.image_url ||
+    item.thumbnail_url ||
+    item.photo_url ||
+    item.image ||
+    null
+  );
+}
+
 function ProductCardImage({
   src,
   alt,
+  onAddPhoto,
 }: {
   src?: string | null;
   alt: string;
+  onAddPhoto?: () => void;
 }) {
   const initialSrc = resolveImageUrl(src);
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(initialSrc);
@@ -74,9 +86,19 @@ function ProductCardImage({
 
   if (!initialSrc) {
     return (
-      <div className="flex flex-col items-center gap-1.5 text-muted-copy">
+      <div className="flex flex-col items-center gap-2 text-muted-copy">
         <Package className="w-8 h-8 opacity-60" />
-        <span className="text-[11px] font-medium">No product photo</span>
+        <span className="text-[11px] font-medium">No product photo saved</span>
+        {onAddPhoto && (
+          <button
+            type="button"
+            onClick={onAddPhoto}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border-subtle bg-surface hover:border-forest text-[11px] font-semibold text-forest cursor-pointer transition-colors"
+          >
+            <ImagePlus className="w-3 h-3" />
+            Add photo
+          </button>
+        )}
       </div>
     );
   }
@@ -186,7 +208,14 @@ async function compressProductImage(file: File): Promise<{
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new window.Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Unable to read image file."));
+      el.onerror = () =>
+        reject(
+          new Error(
+            /\.heic|\.heif/i.test(file.name) || /heic|heif/i.test(file.type)
+              ? "Mac HEIC photo cannot be decoded in browser. Please choose a PNG, JPG, or WebP file (or paste an Image URL)."
+              : "Unable to read image file. Please choose a PNG, JPG, or WebP image."
+          )
+        );
       el.src = sourceUrl;
     });
 
@@ -422,7 +451,10 @@ export default function ProductsPage() {
     setDrawerOpen(true);
   };
 
-  const openEditDrawer = (item: ProductRecord) => {
+  const openEditDrawer = (
+    item: ProductRecord,
+    preferredMode: "url" | "upload" = "url"
+  ) => {
     setEditingProduct(item);
     setSku(item.sku);
     setTitle(item.title);
@@ -432,9 +464,9 @@ export default function ProductsPage() {
     setComparePrice(parsed.mrp ? String(parsed.mrp) : "");
     setCurrency(item.currency || "INR");
     setProductUrl(item.product_url);
-    setImageUrl(item.image_url ?? "");
+    setImageUrl(getProductImage(item) ?? "");
     setUrlPreviewError(false);
-    setImageMode("url");
+    setImageMode(preferredMode);
     setUploadPreviewUrl(null);
     setUploadStats(null);
     setDescription(parsed.cleanDescription);
@@ -460,33 +492,40 @@ export default function ProductsPage() {
       comparePrice,
       parsedPrice
     );
+    const sentImageUrl = imageUrl.trim();
     try {
+      let saved: ProductRecord;
       if (editingProduct) {
-        await updateProduct(editingProduct.id, {
+        saved = await updateProduct(editingProduct.id, {
           sku: sku.trim(),
           title: title.trim(),
           category: category.trim(),
           price: price.trim(),
           currency,
           product_url: productUrl.trim(),
-          image_url: imageUrl.trim() || null,
+          image_url: sentImageUrl || null,
           description: encodedDescription || null,
           in_stock: inStock,
         });
         setToast(`Updated product "${title.trim()}".`);
       } else {
-        await createProduct({
+        saved = await createProduct({
           sku: sku.trim(),
           title: title.trim(),
           category: category.trim(),
           price: price.trim(),
           currency,
           product_url: productUrl.trim(),
-          image_url: imageUrl.trim() || undefined,
+          image_url: sentImageUrl || undefined,
           description: encodedDescription || undefined,
           in_stock: inStock,
         });
         setToast(`Added "${title.trim()}" to workspace catalog.`);
+      }
+      if (sentImageUrl && !getProductImage(saved)) {
+        setErrorToast(
+          "Product saved, but the backend returned empty image_url. Check backend /products image_url persistence."
+        );
       }
       setDrawerOpen(false);
     } catch (err) {
@@ -924,9 +963,14 @@ export default function ProductsPage() {
                   {/* Product Image Preview */}
                   <div className="relative h-44 w-full bg-offwhite border-b border-border-subtle flex items-center justify-center overflow-hidden">
                     <ProductCardImage
-                      key={item.image_url ?? "empty"}
-                      src={item.image_url}
+                      key={getProductImage(item) ?? "empty"}
+                      src={getProductImage(item)}
                       alt={item.title}
+                      onAddPhoto={
+                        canEdit
+                          ? () => openEditDrawer(item, "upload")
+                          : undefined
+                      }
                     />
 
                     {discountPct > 0 && (
@@ -1331,30 +1375,37 @@ export default function ProductsPage() {
                       if (!file) return;
                       setIsCompressingImage(true);
                       setDrawerError(null);
+                      setUploadStats(null);
                       try {
                         const result = await compressProductImage(file);
                         if (uploadPreviewUrl) {
                           URL.revokeObjectURL(uploadPreviewUrl);
                         }
                         const ext = result.blob.type === "image/jpeg" ? "jpg" : "webp";
+                        const safeSku =
+                          (sku || "product").replace(/[^a-zA-Z0-9_-]/g, "") ||
+                          "product";
                         setUploadPreviewUrl(result.previewUrl);
                         setUploadStats(
-                          `Compressed (${result.originalSizeKb} KB → ${result.compressedSizeKb} KB ${ext.toUpperCase()}). Uploading...`
+                          `Compressed (${result.originalSizeKb} KB → ${result.compressedSizeKb} KB ${ext.toUpperCase()}). Uploading to backend...`
                         );
                         const uploaded = await uploadMediaFile(
                           result.blob,
-                          `${(sku || "product").replace(/[^a-zA-Z0-9_-]/g, "")}.${ext}`
+                          `${safeSku}.${ext}`
                         );
                         setImageUrl(uploaded.url);
                         setUploadStats(
-                          `Uploaded & Ready: ${result.originalSizeKb} KB → ${result.compressedSizeKb} KB (${result.width}×${result.height} ${ext.toUpperCase()})`
+                          `Uploaded & Ready (${result.originalSizeKb} KB → ${result.compressedSizeKb} KB ${ext.toUpperCase()})`
                         );
                       } catch (err) {
-                        setDrawerError(
+                        const msg =
                           err instanceof Error
                             ? err.message
-                            : "Unable to upload selected image."
-                        );
+                            : "Unable to upload selected image.";
+                        setUploadStats(null);
+                        setUploadPreviewUrl(null);
+                        setDrawerError(`Photo upload failed: ${msg}`);
+                        setErrorToast(`Photo upload failed: ${msg}`);
                       } finally {
                         setIsCompressingImage(false);
                       }
@@ -1364,6 +1415,11 @@ export default function ProductsPage() {
                 {isCompressingImage && (
                   <p className="text-[11px] text-slate-copy">
                     Compressing &amp; uploading WebP image...
+                  </p>
+                )}
+                {drawerError && (
+                  <p className="text-[11px] font-medium text-[#9E2A2B] bg-[#FDECEC] border border-[#F4C2C2] rounded-[8px] px-2.5 py-1.5">
+                    {drawerError}
                   </p>
                 )}
                 {uploadPreviewUrl && (
@@ -1379,6 +1435,11 @@ export default function ProductsPage() {
                     {uploadStats && (
                       <p className="text-[11px] font-medium text-[#1B6B3A] bg-soft-green border border-light-green rounded-[8px] px-2.5 py-1">
                         {uploadStats}
+                      </p>
+                    )}
+                    {imageUrl.trim() && (
+                      <p className="text-[10.5px] text-muted-copy truncate">
+                        Saved URL: {imageUrl.trim()}
                       </p>
                     )}
                   </div>

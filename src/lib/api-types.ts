@@ -453,6 +453,9 @@ export interface ProductRecord {
   price: string | number;
   currency: string;
   image_url?: string | null;
+  thumbnail_url?: string | null;
+  photo_url?: string | null;
+  image?: string | null;
   product_url: string;
   description?: string | null;
   in_stock: boolean;

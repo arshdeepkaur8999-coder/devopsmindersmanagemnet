@@ -268,8 +268,14 @@ export async function uploadMediaFile(
     } catch {
       parsed = null;
     }
+    const detailMsg =
+      typeof parsed?.detail === "string"
+        ? parsed.detail
+        : Array.isArray(parsed?.detail) && parsed.detail.length > 0
+          ? parsed.detail.map((d) => `${d.loc.join(".")}: ${d.msg}`).join("; ")
+          : null;
     throw new ApiClientError(
-      parsed?.error?.message || `Upload failed with status ${res.status}`,
+      parsed?.error?.message || detailMsg || `Upload failed with status ${res.status}`,
       res.status,
       parsed?.error?.code
     );

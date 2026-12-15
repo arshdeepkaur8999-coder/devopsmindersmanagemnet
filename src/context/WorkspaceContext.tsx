@@ -190,7 +190,7 @@ interface WorkspaceContextValue {
     description?: string;
     in_stock: boolean;
   }) => Promise<ProductRecord>;
-  updateProduct: (id: string, patch: Partial<ProductRecord>) => Promise<void>;
+  updateProduct: (id: string, patch: Partial<ProductRecord>) => Promise<ProductRecord>;
   deleteProduct: (id: string) => Promise<void>;
   generateCampaignFromProduct: (
     productId: string,
@@ -1363,7 +1363,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return created;
   };
 
-  const updateProduct = async (id: string, patch: Partial<ProductRecord>) => {
+  const updateProduct = async (
+    id: string,
+    patch: Partial<ProductRecord>
+  ): Promise<ProductRecord> => {
     const updated = await apiRequest<ProductRecord>(`/products/${id}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
@@ -1371,6 +1374,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
     refreshProductSummary();
     logActivity(`Updated product "${updated.title}"`, "settings");
+    return updated;
   };
 
   const deleteProduct = async (id: string) => {
