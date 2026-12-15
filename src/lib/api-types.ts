@@ -433,6 +433,7 @@ export interface BrandProfile {
   company_name?: string;
   tagline?: string;
   logo_asset_id?: string | null;
+  logo_url?: string | null;
   website: string | null;
   services: string[];
   audience: string | null;
@@ -457,6 +458,26 @@ export interface ProductRecord {
   in_stock: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface CategoryStock {
+  category: string;
+  total: number;
+  in_stock: number;
+}
+
+export interface ProductSummary {
+  total_products: number;
+  in_stock: number;
+  out_of_stock: number;
+  categories: CategoryStock[];
+}
+
+export interface UploadOut {
+  id: string;
+  url: string;
+  mime_type: string;
+  size_bytes: number;
 }
 
 export interface IntentSummaryItem {
@@ -484,4 +505,120 @@ export interface AssistantChatResponse {
   reply: string;
   steps?: string[];
   suggested_route?: string | null;
+}
+
+// GrowthOS AI 2.0 Contracts
+export interface BusinessProfile {
+  id?: string;
+  workspace_id?: string;
+  website?: string | null;
+  services: string[];
+  customer_segments: string[];
+  markets: string[];
+  language?: string;
+  exclusions?: string[];
+  goal?: string | null;
+  min_project_value?: number | null;
+  currency?: string;
+  confirmed?: boolean;
+  confirmed_at?: string | null;
+  version?: number;
+}
+
+export interface GoalRecord {
+  id: string;
+  workspace_id?: string;
+  type: string;
+  title?: string;
+  target_value?: number | null;
+  currency?: string | null;
+  period_start?: string | null;
+  period_end?: string | null;
+  status: "active" | "paused" | "completed";
+  created_at?: string;
+}
+
+export interface OpportunityEvidence {
+  excerpt: string;
+  source_url: string;
+  retrieved_at?: string;
+}
+
+export interface OpportunityRecord {
+  id: string;
+  workspace_id?: string;
+  title?: string;
+  company?: string;
+  type: "explicit_request" | "inferred_signal";
+  fit_score: number;
+  confidence: "low" | "medium" | "high";
+  source_url: string;
+  published_at?: string | null;
+  retrieved_at: string;
+  fit_reasons: string[];
+  suggested_service?: string | null;
+  limitations?: string | null;
+  region?: string | null;
+  status: "new" | "saved" | "reviewed" | "dismissed" | "converted";
+  evidence: OpportunityEvidence[];
+}
+
+export interface AgentInfo {
+  key:
+    | "growth_manager"
+    | "business_hunter"
+    | "market_analyst"
+    | "content_creator"
+    | "sales_assistant"
+    | "performance_analyst";
+  name: string;
+  role: string;
+  capability: string;
+  available: boolean;
+  last_run_at?: string | null;
+  last_status?: "queued" | "running" | "succeeded" | "partial" | "failed" | null;
+}
+
+export interface AgentRunRecord {
+  id: string;
+  agent_key: AgentInfo["key"];
+  status: "queued" | "running" | "succeeded" | "partial" | "failed";
+  summary?: string | null;
+  error_code?: string | null;
+  cost?: number | null;
+  tokens?: number | null;
+  started_at?: string;
+  ended_at?: string | null;
+}
+
+export interface GrowthActionRecord {
+  id: string;
+  type: string;
+  title?: string;
+  entity_ref?: string | null;
+  reason: string;
+  priority: "high" | "medium" | "low";
+  due_at?: string | null;
+  status: "pending" | "completed" | "dismissed" | "snoozed";
+}
+
+export interface GrowthPlanRecord {
+  id: string;
+  date: string;
+  goal_id?: string | null;
+  status: "ready" | "generating" | "failed";
+  actions: GrowthActionRecord[];
+}
+
+export interface ProposalRecord {
+  id: string;
+  lead_id?: string | null;
+  opportunity_id?: string | null;
+  title?: string;
+  body: string;
+  version: number;
+  source_refs?: string[];
+  status: "draft" | "awaiting_approval" | "approved" | "rejected";
+  requires_review?: boolean;
+  created_at?: string;
 }

@@ -12,6 +12,8 @@
   --brand-slate: #617168;
   --brand-muted: #87958C;
   --brand-border: #E2EAE2;
+  --ai-accent: #EDE9FE;
+  --ai-accent-border: #DDD6FE;
 
   --status-success-bg: #E8F6EC;
   --status-success-text: #1B5E3A;
@@ -139,6 +141,22 @@ select:focus:not(:disabled) {
     opacity: 1;
     transform: translateX(0);
   }
+}
+
+@keyframes loaderSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(65%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-loader-slide {
+  animation: loaderSlide 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .animate-route-enter {

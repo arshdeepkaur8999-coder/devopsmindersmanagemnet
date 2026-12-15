@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { KeyRound, Link2, Pencil, Plug, Save, ShieldCheck, Unplug, UserPlus } from "lucide-react";
+import { ImagePlus, KeyRound, Link2, Pencil, Plug, Save, ShieldCheck, Unplug, UserPlus } from "lucide-react";
+import { uploadMediaFile } from "@/lib/api-client";
 import {
   Button,
   Card,
@@ -52,6 +53,8 @@ export default function SettingsPage() {
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [isSavingBrand, setIsSavingBrand] = useState(false);
   const [isEditingBrand, setIsEditingBrand] = useState(false);
+  const [brandLogoUrl, setBrandLogoUrl] = useState<string | null>(null);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
 
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>("editor");
@@ -346,14 +349,25 @@ export default function SettingsPage() {
         <Card className="p-4 sm:p-6 w-full max-w-3xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border-subtle">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-[12px] bg-[#112A22] text-[#D4F358] border border-[#D4F358]/35 flex items-center justify-center shrink-0 text-base font-bold tracking-wide">
-                {(brandForm.company_name || activeWorkspace.name || "WS")
-                  .split(/\s+/)
-                  .map((w) => w[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </div>
+              {(brandLogoUrl || brand.logo_url) ? (
+                <div className="w-12 h-12 rounded-[12px] border border-border-subtle bg-white overflow-hidden shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={brandLogoUrl || brand.logo_url || ""}
+                    alt={`${brandForm.company_name ?? activeWorkspace.name} logo`}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ) : (
+                <div className="w-12 h-12 rounded-[12px] bg-[#112A22] text-[#D4F358] border border-[#D4F358]/35 flex items-center justify-center shrink-0 text-base font-bold tracking-wide">
+                  {(brandForm.company_name || activeWorkspace.name || "WS")
+                    .split(/\s+/)
+                    .map((w) => w[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </div>
+              )}
               <div>
                 <h2 className="text-base font-semibold text-forest">
                   {brandForm.company_name ?? activeWorkspace.name} Brand Profile
@@ -466,6 +480,49 @@ export default function SettingsPage() {
             </div>
           ) : (
           <form onSubmit={handleSaveBrand} className="space-y-4">
+            {canManageSettings && (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-[10px] border border-border-subtle bg-offwhite/60">
+                <div>
+                  <p className="text-xs font-semibold text-forest">Brand Logo</p>
+                  <p className="text-[11px] text-muted-copy">
+                    PNG, JPG or WebP — uploaded to cloud storage
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] border border-border-subtle bg-surface hover:border-forest text-xs font-medium text-forest cursor-pointer transition-colors">
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  <span>{isUploadingLogo ? "Uploading..." : "Upload logo"}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={isUploadingLogo}
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setErrorToast(null);
+                      setIsUploadingLogo(true);
+                      try {
+                        const uploaded = await uploadMediaFile(file, file.name);
+                        setBrandLogoUrl(uploaded.url);
+                        setBrandForm((prev) => ({
+                          ...prev,
+                          logo_asset_id: uploaded.id,
+                        }));
+                        setToast("Brand logo uploaded. Click Save brand profile to apply.");
+                      } catch (err) {
+                        setErrorToast(
+                          err instanceof Error
+                            ? err.message
+                            : "Unable to upload brand logo."
+                        );
+                      } finally {
+                        setIsUploadingLogo(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="bp-company" className="block text-xs font-medium text-forest mb-1">

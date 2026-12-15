@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { AlertCircle, Clock, RefreshCw, Trash2 } from "lucide-react";
 import {
   Button,
@@ -47,7 +48,7 @@ export default function PublishingCalendarPage() {
   );
 
   const [selectedId, setSelectedId] = useState<string>(calendarItems[0]?.id ?? "");
-  const [newDate, setNewDate] = useState("2026-12-02");
+  const [newDate, setNewDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [newTime, setNewTime] = useState("10:30");
   const [confirmAction, setConfirmAction] = useState<
     null | { type: "reschedule" } | { type: "retry" } | { type: "cancel" }
@@ -68,8 +69,9 @@ export default function PublishingCalendarPage() {
 
   const selectItem = (item: ContentItem) => {
     setSelectedId(item.id);
-    const [d, t] = (item.scheduled_at ?? "2026-12-02T10:30").split("T");
-    setNewDate(d || "2026-12-02");
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const [d, t] = (item.scheduled_at ?? `${todayIso}T10:30`).split("T");
+    setNewDate(d || todayIso);
     setNewTime(t?.slice(0, 5) || "10:30");
   };
 
@@ -109,6 +111,19 @@ export default function PublishingCalendarPage() {
         tone="error"
         onDismiss={() => setErrorToast(null)}
       />
+
+      {/* Create Sub-Navigation Tabs */}
+      <div className="inline-flex rounded-[10px] border border-border-subtle bg-surface p-1">
+        <Link
+          href="/content"
+          className="px-3 py-1.5 rounded-[8px] text-slate-copy hover:text-forest text-xs font-medium transition-colors"
+        >
+          Drafts &amp; Studio ({contentItems.length})
+        </Link>
+        <span className="px-3 py-1.5 rounded-[8px] bg-soft-green text-forest text-xs font-semibold">
+          Publishing Calendar
+        </span>
+      </div>
 
       {/* Clean Filters & Timezone Bar */}
       <Card className="p-4 flex flex-wrap items-center justify-between gap-3">

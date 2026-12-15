@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Check,
   Code2,
@@ -24,6 +24,7 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
+import { uploadMediaFile } from "@/lib/api-client";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import type { Platform, ProductRecord } from "@/lib/api-types";
 
@@ -126,9 +127,11 @@ export default function ProductsPage() {
   const {
     activeWorkspace,
     products,
+    productSummary,
     intentSummary,
     productsBackendReady,
     canEdit,
+    fetchProducts,
     createProduct,
     updateProduct,
     deleteProduct,
@@ -138,9 +141,12 @@ export default function ProductsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [stockFilter, setStockFilter] = useState<"all" | "in_stock" | "out_of_stock">("all");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
   const [sortBy, setSortBy] = useState<
     "newest" | "price_asc" | "price_desc" | "discount_desc" | "name_asc"
   >("newest");
+  const hasInteractedFilterRef = useRef(false);
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductRecord | null>(null);
@@ -181,6 +187,12 @@ export default function ProductsPage() {
   const pixelSnippet = `<script src="https://devopsmindersmanagemnet.vercel.app/pixel.js" data-workspace="${activeWorkspace.id || "WORKSPACE_ID"}" data-key="${pixelKey}" async></script>`;
 
   const categoryStats = React.useMemo(() => {
+    if (Array.isArray(productSummary?.categories) && productSummary.categories.length > 0) {
+      return productSummary.categories.map((c) => [
+        c.category,
+        { total: c.total, inStock: c.in_stock },
+      ] as [string, { total: number; inStock: number }]);
+    }
     const map = new Map<string, { total: number; inStock: number }>();
     for (const p of products) {
       const cat = (p.category || "Uncategorized").trim();
@@ -191,13 +203,18 @@ export default function ProductsPage() {
       });
     }
     return Array.from(map.entries()).sort((a, b) => b[1].total - a[1].total);
-  }, [products]);
+  }, [products, productSummary]);
 
-  const inStockCount = products.filter((p) => p.in_stock).length;
-  const outOfStockCount = products.length - inStockCount;
+  const totalProductsCount = productSummary?.total_products ?? products.length;
+  const inStockCount =
+    productSummary?.in_stock ?? products.filter((p) => p.in_stock).length;
+  const outOfStockCount =
+    productSummary?.out_of_stock ?? totalProductsCount - inStockCount;
 
   const filteredProducts = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const minVal = minPrice.trim() ? Number(minPrice) : null;
+    const maxVal = maxPrice.trim() ? Number(maxPrice) : null;
     const list = products.filter((p) => {
       const okCat =
         categoryFilter === "all" ||
@@ -206,12 +223,17 @@ export default function ProductsPage() {
       const okStock =
         stockFilter === "all" ||
         (stockFilter === "in_stock" ? p.in_stock : !p.in_stock);
+      const priceNum = Number(p.price);
+      const okMin =
+        minVal == null || Number.isNaN(minVal) || priceNum >= minVal;
+      const okMax =
+        maxVal == null || Number.isNaN(maxVal) || priceNum <= maxVal;
       const okSearch =
         !q ||
         p.title.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q);
-      return okCat && okStock && okSearch;
+      return okCat && okStock && okMin && okMax && okSearch;
     });
 
     return [...list].sort((a, b) => {
@@ -239,7 +261,37 @@ export default function ProductsPage() {
       }
       return 0;
     });
-  }, [products, searchQuery, categoryFilter, stockFilter, sortBy]);
+  }, [products, searchQuery, categoryFilter, stockFilter, minPrice, maxPrice, sortBy]);
+
+  useEffect(() => {
+    if (!productsBackendReady) return;
+    const isNonDefault =
+      Boolean(searchQuery.trim()) ||
+      categoryFilter !== "all" ||
+      stockFilter !== "all" ||
+      Boolean(minPrice.trim()) ||
+      Boolean(maxPrice.trim()) ||
+      sortBy !== "newest";
+    if (!hasInteractedFilterRef.current && !isNonDefault) return;
+    hasInteractedFilterRef.current = true;
+
+    const timer = window.setTimeout(() => {
+      void fetchProducts({
+        q: searchQuery,
+        category: categoryFilter,
+        in_stock:
+          stockFilter === "all"
+            ? undefined
+            : stockFilter === "in_stock",
+        min_price: minPrice,
+        max_price: maxPrice,
+        sort: sortBy,
+      }).catch(() => {});
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productsBackendReady, searchQuery, categoryFilter, stockFilter, minPrice, maxPrice, sortBy]);
 
   const openCreateDrawer = () => {
     setEditingProduct(null);
@@ -429,7 +481,7 @@ export default function ProductsPage() {
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
             Total Products
           </p>
-          <p className="text-xl sm:text-2xl font-bold text-forest mt-1">{products.length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-forest mt-1">{totalProductsCount}</p>
         </Card>
         <Card className="p-4">
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-copy">
@@ -463,7 +515,7 @@ export default function ProductsPage() {
                 : "bg-surface border-border-subtle text-slate-copy hover:text-forest"
             }`}
           >
-            All ({products.length})
+            All ({totalProductsCount})
           </button>
           {categoryStats.map(([cat, stat]) => (
             <button
@@ -505,6 +557,26 @@ export default function ProductsPage() {
               <option value="in_stock">In stock only</option>
               <option value="out_of_stock">Out of stock only</option>
             </select>
+            <input
+              aria-label="Minimum price"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Min price"
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              className="min-h-[38px] px-2.5 rounded-[10px] border border-border-subtle bg-surface text-xs text-forest w-24"
+            />
+            <input
+              aria-label="Maximum price"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Max price"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              className="min-h-[38px] px-2.5 rounded-[10px] border border-border-subtle bg-surface text-xs text-forest w-24"
+            />
             <select
               aria-label="Sort products"
               value={sortBy}
@@ -1160,13 +1232,21 @@ export default function ProductsPage() {
                         }
                         setUploadPreviewUrl(result.previewUrl);
                         setUploadStats(
-                          `Optimized: ${result.originalSizeKb} KB → ${result.compressedSizeKb} KB (${result.width}×${result.height} WebP)`
+                          `Compressed (${result.originalSizeKb} KB → ${result.compressedSizeKb} KB WebP). Uploading...`
+                        );
+                        const uploaded = await uploadMediaFile(
+                          result.blob,
+                          `${(sku || "product").replace(/[^a-zA-Z0-9_-]/g, "")}.webp`
+                        );
+                        setImageUrl(uploaded.url);
+                        setUploadStats(
+                          `Uploaded & Ready: ${result.originalSizeKb} KB → ${result.compressedSizeKb} KB (${result.width}×${result.height} WebP)`
                         );
                       } catch (err) {
                         setDrawerError(
                           err instanceof Error
                             ? err.message
-                            : "Unable to optimize selected image."
+                            : "Unable to upload selected image."
                         );
                       } finally {
                         setIsCompressingImage(false);
@@ -1176,7 +1256,7 @@ export default function ProductsPage() {
                 </label>
                 {isCompressingImage && (
                   <p className="text-[11px] text-slate-copy">
-                    Compressing image to WebP...
+                    Compressing &amp; uploading WebP image...
                   </p>
                 )}
                 {uploadPreviewUrl && (
@@ -1196,9 +1276,6 @@ export default function ProductsPage() {
                     )}
                   </div>
                 )}
-                <p className="text-[11px] text-[#8A5300] bg-[#FEF6E6] border border-[#F5D99B] rounded-[8px] px-2.5 py-1.5">
-                  Direct file upload needs a backend media upload endpoint (<code className="font-mono">/api/v1/uploads</code>). Until then, please paste an <code className="font-mono">https://</code> URL under <strong>Image URL</strong> to save to the database.
-                </p>
               </div>
             )}
           </div>

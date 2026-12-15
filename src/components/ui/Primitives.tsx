@@ -291,14 +291,21 @@ export function StatePanel({
 }) {
   if (mode === "loading") {
     return (
-      <Card className="p-10 flex flex-col items-center justify-center text-center gap-3">
-        <Loader2 className="w-7 h-7 text-forest animate-spin" aria-hidden="true" />
-        <p className="text-base font-semibold text-forest">
-          {title ?? "Loading workspace data..."}
-        </p>
-        <p className="text-sm text-slate-copy max-w-md">
-          {message ?? "Fetching the latest records from your workspace."}
-        </p>
+      <Card className="p-10 flex flex-col items-center justify-center text-center gap-3.5 bg-gradient-to-b from-surface to-offwhite/60">
+        <div className="w-11 h-11 rounded-[12px] bg-[#EEF5D4] border border-[#CBE03B] flex items-center justify-center shadow-2xs">
+          <Loader2 className="w-5 h-5 text-forest animate-spin" aria-hidden="true" />
+        </div>
+        <div className="space-y-1">
+          <p className="text-base font-semibold text-forest">
+            {title ?? "Loading workspace data..."}
+          </p>
+          <p className="text-sm text-slate-copy max-w-md">
+            {message ?? "Fetching the latest records from your workspace."}
+          </p>
+        </div>
+        <div className="w-40 h-1.5 rounded-full bg-soft-green border border-border-subtle overflow-hidden">
+          <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#244735] to-[#D9EF45] animate-loader-slide" />
+        </div>
       </Card>
     );
   }

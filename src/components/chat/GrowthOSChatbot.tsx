@@ -80,14 +80,17 @@ interface ChatMessage {
 }
 
 const ROUTE_LABELS: Record<string, string> = {
-  "/dashboard": "Overview",
+  "/dashboard": "Home",
+  "/opportunities": "Discover",
+  "/agents": "AI Team",
   "/products": "Products",
-  "/content": "Content Studio",
+  "/content": "Create",
   "/calendar": "Calendar",
   "/research": "Market Research",
-  "/leads": "Leads & CRM",
-  "/analytics": "Analytics",
-  "/settings": "Integrations & Settings",
+  "/leads": "Pipeline",
+  "/analytics": "Growth",
+  "/settings": "Settings",
+  "/onboarding": "Onboarding",
 };
 
 const QUICK_PROMPTS = [
@@ -150,6 +153,12 @@ export function GrowthOSChatbot() {
       return () => window.clearTimeout(t);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    const onOpen = () => setIsOpen(true);
+    window.addEventListener("open-growthos-chat", onOpen);
+    return () => window.removeEventListener("open-growthos-chat", onOpen);
+  }, []);
 
   const navigateTo = (href: string) => {
     router.push(href);
@@ -240,7 +249,7 @@ export function GrowthOSChatbot() {
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Chat with GrowthOS AI"
-          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex items-center gap-2.5 pl-2 pr-4 py-2 rounded-full bg-[#112A22] text-white text-xs sm:text-sm font-semibold shadow-[0_12px_32px_rgba(17,42,34,0.3)] hover:bg-[#193B30] active:scale-[0.98] transition-all border border-white/15 cursor-pointer"
+          className="fixed bottom-16 right-3 md:bottom-5 md:right-5 z-40 inline-flex items-center gap-2.5 pl-2 pr-4 py-2 rounded-full bg-[#112A22] text-white text-xs sm:text-sm font-semibold shadow-[0_12px_32px_rgba(17,42,34,0.3)] hover:bg-[#193B30] active:scale-[0.98] transition-all border border-white/15 cursor-pointer"
         >
           <GrowthOSRobotAvatar className="w-7 h-7 shrink-0" />
           <span className="whitespace-nowrap">Chat with GrowthOS AI</span>

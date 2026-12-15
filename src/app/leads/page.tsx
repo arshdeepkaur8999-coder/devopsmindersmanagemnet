@@ -6,7 +6,9 @@ import {
   Building2,
   CheckCircle2,
   ClipboardCheck,
+  Columns3,
   Globe,
+  List,
   Mail,
   Plus,
   Tag,
@@ -60,6 +62,7 @@ export default function LeadsCrmPage() {
   } = useWorkspace();
 
   const [stageFilter, setStageFilter] = useState("all");
+  const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(leads[0]?.id ?? "");
   const [createOpen, setCreateOpen] = useState(false);
@@ -196,13 +199,98 @@ export default function LeadsCrmPage() {
           </select>
         </div>
 
-        {canEdit && (
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="w-4 h-4" />
-            Add lead
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden lg:inline-flex rounded-[9px] border border-border-subtle bg-offwhite p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[7px] text-xs font-medium cursor-pointer transition-colors ${
+                viewMode === "table"
+                  ? "bg-surface text-forest shadow-2xs"
+                  : "text-slate-copy hover:text-forest"
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("kanban")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[7px] text-xs font-medium cursor-pointer transition-colors ${
+                viewMode === "kanban"
+                  ? "bg-surface text-forest shadow-2xs"
+                  : "text-slate-copy hover:text-forest"
+              }`}
+            >
+              <Columns3 className="w-3.5 h-3.5" />
+              Kanban
+            </button>
+          </div>
+          {canEdit && (
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="w-4 h-4" />
+              Add lead
+            </Button>
+          )}
+        </div>
       </div>
+
+      {/* Desktop Kanban Board (when Kanban selected on lg+) */}
+      {viewMode === "kanban" && (
+        <div className="hidden lg:grid grid-cols-5 gap-3">
+          {[
+            { key: "new", label: "New / Researched", stages: ["new", "researched"] },
+            { key: "contacted", label: "Contacted", stages: ["contact_drafted", "contacted", "replied"] },
+            { key: "qualified", label: "Qualified", stages: ["qualified"] },
+            { key: "proposal", label: "Proposal", stages: ["proposal"] },
+            { key: "won", label: "Won", stages: ["won"] },
+          ].map((col) => {
+            const colLeads = filteredLeads.filter((l) =>
+              col.stages.includes(l.status)
+            );
+            return (
+              <Card key={col.key} className="p-3 bg-offwhite/50 space-y-2.5 min-h-[260px]">
+                <div className="flex items-center justify-between px-1 pb-2 border-b border-border-subtle">
+                  <span className="text-xs font-bold text-forest">{col.label}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-surface border border-border-subtle text-[11px] font-semibold text-forest">
+                    {colLeads.length}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {colLeads.map((lead) => {
+                    const isSel = lead.id === selectedLead?.id;
+                    return (
+                      <button
+                        key={lead.id}
+                        type="button"
+                        onClick={() => setSelectedId(lead.id)}
+                        className={`w-full text-left p-3 rounded-[10px] border transition-all cursor-pointer ${
+                          isSel
+                            ? "bg-soft-green border-light-green shadow-xs"
+                            : "bg-surface border-border-subtle hover:border-forest"
+                        }`}
+                      >
+                        <p className="text-xs font-bold text-forest truncate">
+                          {lead.contact_name || lead.company}
+                        </p>
+                        <p className="text-[11px] text-slate-copy truncate mt-0.5">
+                          {lead.company}
+                        </p>
+                        <div className="mt-2 flex items-center justify-between gap-1">
+                          <StatusBadge
+                            label={lead.status}
+                            tone={lead.status === "won" ? "success" : "neutral"}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       {/* Direct Pipeline Table + Lead Detail Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

@@ -151,7 +151,11 @@ export default function AnalyticsPage() {
         />
         <KpiCard
           label="Lead conversion"
-          value={hubspot?.connected ? hubspot.conversion_rate ?? "4.6%" : "—"}
+          value={
+            hubspot?.connected && hubspot.conversion_rate
+              ? hubspot.conversion_rate
+              : "—"
+          }
           caption={hubspot?.connected ? "HubSpot CRM synced" : "Not connected"}
           href="/settings"
         />

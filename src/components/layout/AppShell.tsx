@@ -6,47 +6,57 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
-  Calendar,
+  Bot,
   ChevronsUpDown,
   FileText,
-  Globe,
   HelpCircle,
   LayoutDashboard,
   Loader2,
   LogOut,
   Menu,
+  MoreHorizontal,
   Package,
   Plus,
+  Radar,
   Search,
   Settings,
   Users,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Primitives";
+import { WorkspaceLoader } from "@/components/ui/WorkspaceLoader";
 import { GrowthOSChatbot } from "@/components/chat/GrowthOSChatbot";
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 const NAV_ITEMS = [
-  { label: "Overview", href: "/dashboard", title: "Overview" },
+  { label: "Home", href: "/dashboard", title: "Home · Growth Overview" },
+  { label: "Discover", href: "/opportunities", title: "Discover · Opportunity Radar" },
+  { label: "AI Team", href: "/agents", title: "AI Team · Growth Workflows" },
+  { label: "Create", href: "/content", title: "Create · Content Studio" },
   { label: "Products", href: "/products", title: "Product Catalog & Intent" },
-  { label: "Content Studio", href: "/content", title: "Content Studio" },
-  { label: "Calendar", href: "/calendar", title: "Publishing Calendar" },
-  { label: "Market Research", href: "/research", title: "Market Research" },
-  { label: "Leads & CRM", href: "/leads", title: "Leads & CRM" },
-  { label: "Analytics", href: "/analytics", title: "Analytics" },
+  { label: "Pipeline", href: "/leads", title: "Pipeline · Leads & CRM" },
+  { label: "Growth", href: "/analytics", title: "Growth Analytics" },
   {
-    label: "Integrations & Settings",
+    label: "Settings",
     href: "/settings",
     title: "Integrations & Brand Settings",
   },
 ];
 
+const EXTRA_ROUTES = [
+  { label: "Calendar", href: "/calendar", title: "Create · Publishing Calendar", parent: "/content" },
+  { label: "Market Research", href: "/research", title: "Discover · Market Research", parent: "/opportunities" },
+  { label: "Onboarding", href: "/onboarding", title: "Smart Onboarding & Goals", parent: "/settings" },
+];
+
+const ALL_SEARCHABLE_ROUTES = [...NAV_ITEMS, ...EXTRA_ROUTES];
+
 const NAV_ICONS: Record<string, React.ReactNode> = {
   "/dashboard": <LayoutDashboard className="w-4 h-4 shrink-0" />,
-  "/products": <Package className="w-4 h-4 shrink-0" />,
+  "/opportunities": <Radar className="w-4 h-4 shrink-0" />,
+  "/agents": <Bot className="w-4 h-4 shrink-0" />,
   "/content": <FileText className="w-4 h-4 shrink-0" />,
-  "/calendar": <Calendar className="w-4 h-4 shrink-0" />,
-  "/research": <Globe className="w-4 h-4 shrink-0" />,
+  "/products": <Package className="w-4 h-4 shrink-0" />,
   "/leads": <Users className="w-4 h-4 shrink-0" />,
   "/analytics": <BarChart3 className="w-4 h-4 shrink-0" />,
   "/settings": <Settings className="w-4 h-4 shrink-0" />,
@@ -135,29 +145,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Never render protected workspace DOM before session is verified in live mode
   if (backendMode === "live" && (!authReady || !user)) {
+    const redirectingToLogin = authReady && !user;
     return (
-      <div
-        role="status"
-        aria-label="Verifying session"
-        className="min-h-screen bg-offwhite flex flex-col items-center justify-center p-6 text-center"
-      >
-        <div className="w-12 h-12 rounded-[14px] bg-white border border-border-subtle p-1.5 flex items-center justify-center shadow-sm mb-3">
-          <Loader2 className="w-6 h-6 animate-spin text-forest" />
-        </div>
-        <p className="text-sm font-semibold text-forest">
-          Verifying workspace session...
-        </p>
-        <p className="text-xs text-slate-copy mt-1">
-          Redirecting if authentication is required.
-        </p>
-      </div>
+      <WorkspaceLoader
+        title={
+          redirectingToLogin
+            ? "Taking you to sign in..."
+            : "Verifying workspace session..."
+        }
+        subtitle={
+          redirectingToLogin
+            ? "Sign in with your team account to open GrowthOS AI."
+            : "Checking your session and loading workspace permissions."
+        }
+        workspaceName={activeWorkspace.name || "GrowthOS AI"}
+        stage={redirectingToLogin ? "auth" : "workspace"}
+        showSignInFallback={redirectingToLogin}
+      />
     );
   }
 
   const currentNav =
-    NAV_ITEMS.find((item) => item.href === pathname) ?? NAV_ITEMS[0];
+    ALL_SEARCHABLE_ROUTES.find((item) => item.href === pathname) ?? NAV_ITEMS[0];
 
-  const filteredNav = NAV_ITEMS.filter((item) =>
+  const filteredNav = ALL_SEARCHABLE_ROUTES.filter((item) =>
     item.label.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
@@ -207,7 +218,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {NAV_ITEMS.map((item) => {
           const active =
             pathname === item.href ||
-            (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            (item.href !== "/dashboard" && pathname.startsWith(item.href)) ||
+            EXTRA_ROUTES.some((r) => r.href === pathname && r.parent === item.href);
 
           return (
             <Link
@@ -288,31 +300,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Branded App-Open / Refresh Loader */}
       {booting && (
         <div
-          role="status"
-          aria-label="Loading workspace"
-          className={`fixed inset-0 z-[70] bg-offwhite flex flex-col items-center justify-center p-6 text-center transition-opacity duration-250 ${
-            bootFading ? "opacity-0 pointer-events-none" : "opacity-100"
+          className={`fixed inset-0 z-[70] ${
+            bootFading ? "pointer-events-none" : ""
           }`}
         >
-          <div className="w-16 h-16 rounded-[16px] bg-white border border-border-subtle p-1.5 flex items-center justify-center shadow-md mb-4">
-            <Image
-              src="/devopsminders-logo.jpg"
-              alt={`${brand.company_name} logo`}
-              width={52}
-              height={52}
-              className="w-full h-full object-contain rounded-[10px]"
-              priority
-            />
-          </div>
-          <div className="text-base font-bold tracking-wide text-forest uppercase">
-            {activeWorkspace.name}
-          </div>
-          <div className="text-xs font-medium text-slate-copy mt-0.5">
-            GrowthOS AI · Preparing multi-tenant workspace...
-          </div>
-          <div className="mt-4 w-48 h-2 rounded-full bg-soft-green border border-border-subtle overflow-hidden">
-            <div className="h-full w-2/3 rounded-full bg-lemon border-r-2 border-forest animate-pulse" />
-          </div>
+          <WorkspaceLoader
+            title={`Opening ${activeWorkspace.name}`}
+            subtitle="Loading your radar, content studio, and CRM pipeline..."
+            workspaceName="GrowthOS AI"
+            stage="ready"
+            fadingOut={bootFading}
+          />
         </div>
       )}
 
@@ -460,12 +458,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1320px] mx-auto px-3 sm:px-8 py-5 sm:py-8 min-w-0 overflow-x-clip">
+        <main className="flex-1 w-full max-w-[1320px] mx-auto px-3 sm:px-8 pt-5 sm:pt-8 pb-24 md:pb-10 min-w-0 overflow-x-clip">
           <div key={pathname} className="animate-route-enter">
             {children}
           </div>
         </main>
       </div>
+
+      {/* 2.0 Mobile Bottom Navigation (< 768px) */}
+      <nav
+        aria-label="Mobile bottom navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-border-subtle px-1 py-1.5 grid grid-cols-5 gap-1 shadow-[0_-4px_20px_rgba(17,42,34,0.06)]"
+      >
+        {[
+          { label: "Home", href: "/dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
+          { label: "Discover", href: "/opportunities", icon: <Radar className="w-4 h-4" /> },
+          { label: "Create", href: "/content", icon: <FileText className="w-4 h-4" /> },
+          { label: "Pipeline", href: "/leads", icon: <Users className="w-4 h-4" /> },
+        ].map((item) => {
+          const active =
+            pathname === item.href ||
+            (item.href !== "/dashboard" && pathname.startsWith(item.href));
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-[8px] text-[10.5px] font-medium transition-colors ${
+                active
+                  ? "text-forest bg-soft-green font-semibold"
+                  : "text-slate-copy"
+              }`}
+            >
+              {item.icon}
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 py-1 rounded-[8px] text-[10.5px] font-medium text-slate-copy cursor-pointer"
+        >
+          <MoreHorizontal className="w-4 h-4" />
+          <span>More</span>
+        </button>
+      </nav>
 
       {/* Non-shifting floating Updating Data pill */}
       {isRefreshingData && (

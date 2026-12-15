@@ -5,13 +5,15 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  Bot,
   Calendar,
   CheckCircle2,
   Clock,
   FileText,
   Plug,
-  Search,
+  Radar,
   Sparkles,
+  Target,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -41,6 +43,12 @@ export default function DashboardPage() {
     contentItems,
     leads,
     products,
+    goals,
+    opportunities,
+    agents,
+    todayPlan,
+    businessProfile,
+    updateGrowthAction,
     integrations,
     brand,
     activity,
@@ -116,48 +124,170 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Workspace Welcome & Quick Actions */}
-      <Card className="p-5 sm:p-6 bg-gradient-to-r from-surface via-surface to-soft-green/60">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg sm:text-xl font-bold text-forest">
-                Welcome back{user?.name ? `, ${user.name.split(" ")[0]}` : ""}
-              </h2>
-              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-soft-green border border-light-green text-forest capitalize">
-                {activeWorkspace.name} · {role}
-              </span>
+      {/* 2.0 Bento Hero: Goal + Quick Actions + AI Crew */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <Card className="lg:col-span-8 p-5 sm:p-6 bg-gradient-to-br from-surface via-surface to-soft-green/60 flex flex-col justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-forest">
+                  Welcome back{user?.name ? `, ${user.name.split(" ")[0]}` : ""}
+                </h2>
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-soft-green border border-light-green text-forest capitalize">
+                  {activeWorkspace.name} · {role}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-copy">
+                <span className="inline-flex items-center gap-1 font-medium text-forest">
+                  <Target className="w-3.5 h-3.5 text-forest" />
+                  Goal:
+                </span>
+                <span className="truncate max-w-md font-medium text-forest">
+                  {goals[0]?.title || businessProfile?.goal || "Set your goal to get a daily plan"}
+                </span>
+                <Link
+                  href="/onboarding"
+                  className="text-[11px] font-semibold text-forest underline hover:opacity-80"
+                >
+                  {goals.length > 0 || businessProfile?.goal ? "Edit goal" : "Set goal"}
+                </Link>
+              </div>
             </div>
-            <p className="text-sm text-slate-copy">
-              Monitor your content pipeline, lead follow-ups, and workspace
-              activity in one place.
-            </p>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                size="sm"
+                onClick={() => window.dispatchEvent(new CustomEvent("open-growthos-chat"))}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Ask AI
+              </Button>
+              {canEdit && (
+                <>
+                  <Link href="/content">
+                    <Button size="sm" variant="secondary">
+                      + New draft
+                    </Button>
+                  </Link>
+                  <Link href="/leads">
+                    <Button size="sm" variant="secondary">
+                      <UserPlus className="w-3.5 h-3.5" />
+                      Add lead
+                    </Button>
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
 
-          {canEdit && (
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <Link href="/content">
-                <Button size="sm">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  New AI draft
-                </Button>
-              </Link>
-              <Link href="/research">
-                <Button size="sm" variant="secondary">
-                  <Search className="w-3.5 h-3.5" />
-                  Market research
-                </Button>
-              </Link>
-              <Link href="/leads">
-                <Button size="sm" variant="secondary">
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Add lead
-                </Button>
-              </Link>
+          <div className="pt-3 border-t border-border-subtle/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-copy">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>
+                <strong className="text-forest">{opportunities.length}</strong> opportunities
+              </span>
+              <span>·</span>
+              <span>
+                <strong className="text-forest">{overdueLeadsCount}</strong> follow-ups due
+              </span>
+              <span>·</span>
+              <span>
+                <strong className="text-forest">{draftsCount}</strong> drafts
+              </span>
             </div>
-          )}
-        </div>
-      </Card>
+            <Link
+              href="/opportunities"
+              className="inline-flex items-center gap-1 font-semibold text-forest hover:underline"
+            >
+              <Radar className="w-3.5 h-3.5" />
+              Open Radar →
+            </Link>
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-4 p-5 bg-[#EDE9FE]/60 border-[#DDD6FE] flex flex-col justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-[10px] bg-white border border-[#DDD6FE] text-forest flex items-center justify-center shrink-0">
+              <Bot className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-forest">Your AI Crew</p>
+              <p className="text-xs text-slate-copy mt-0.5 leading-relaxed">
+                {agents.length > 0
+                  ? `${agents.filter((a) => a.available).length} live workflow(s) connected — drafts always wait for your review.`
+                  : "Waiting for /api/v1/agents backend deployment — Studio, Products & CRM are live."}
+              </p>
+            </div>
+          </div>
+          <Link href="/agents" className="w-full">
+            <Button size="sm" variant="secondary" className="w-full justify-between">
+              <span>Open AI Team</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Button>
+          </Link>
+        </Card>
+      </section>
+
+      {(todayPlan?.actions?.length ?? 0) > 0 && todayPlan && (
+        <Card className="p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-forest">
+                Today&apos;s Growth Plan ({todayPlan.actions.length} tasks)
+              </h2>
+              <p className="text-xs text-muted-copy">
+                Goal-prioritised actions with evidence
+              </p>
+            </div>
+            <StatusBadge label={todayPlan.status} tone="success" />
+          </div>
+          <div className="space-y-2">
+            {todayPlan.actions.slice(0, 5).map((act, idx) => (
+              <div
+                key={act.id}
+                className="p-3 rounded-[10px] border border-border-subtle bg-offwhite/60 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-forest">
+                    {idx + 1}. {act.title || act.type.replace(/_/g, " ")}
+                  </p>
+                  <p className="text-[11px] text-slate-copy mt-0.5">{act.reason}</p>
+                </div>
+                {canEdit && act.status === "pending" && (
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        void updateGrowthAction(todayPlan.id, act.id, "completed")
+                      }
+                    >
+                      Done
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        void updateGrowthAction(todayPlan.id, act.id, "snoozed")
+                      }
+                    >
+                      Snooze
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        void updateGrowthAction(todayPlan.id, act.id, "dismissed")
+                      }
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* 4 Clean KPI Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
@@ -267,26 +397,8 @@ export default function DashboardPage() {
                   : p.entity_type === "research"
                     ? "/research"
                     : "/content";
-              const setupSteps = [
-    {
-      label: "Configure Brand Profile",
-      done: Boolean(brand.audience || brand.tone || brand.website),
-      href: "/settings",
-    },
-    {
-      label: "Add first Product",
-      done: products.length > 0,
-      href: "/products",
-    },
-    {
-      label: "Create Content or Lead",
-      done: contentItems.length > 0 || leads.length > 0,
-      href: "/content",
-    },
-  ];
-  const completedSteps = setupSteps.filter((s) => s.done).length;
 
-  return (
+              return (
                 <div
                   key={`${p.entity_type}-${p.entity_id}`}
                   className="p-4 rounded-[12px] border border-border-subtle bg-offwhite/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3"

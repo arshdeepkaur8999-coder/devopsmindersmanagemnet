@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   BookOpen,
   CheckCircle2,
@@ -125,7 +126,6 @@ export default function MarketResearchPage() {
       } else {
         await convertFindingToContent(
           activeReport.id,
-          confirmConvert.text,
           confirmConvert.publisher
         );
         setToast("Created new Draft in Content Studio.");
@@ -152,6 +152,19 @@ export default function MarketResearchPage() {
         tone="error"
         onDismiss={() => setErrorToast(null)}
       />
+
+      {/* Discover Sub-Navigation Tabs */}
+      <div className="inline-flex rounded-[10px] border border-border-subtle bg-surface p-1">
+        <Link
+          href="/opportunities"
+          className="px-3 py-1.5 rounded-[8px] text-slate-copy hover:text-forest text-xs font-medium transition-colors"
+        >
+          Opportunity Radar
+        </Link>
+        <span className="px-3 py-1.5 rounded-[8px] bg-soft-green text-forest text-xs font-semibold">
+          Market Research
+        </span>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: New Research Form + Saved Reports */}

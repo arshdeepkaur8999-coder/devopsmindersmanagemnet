@@ -144,12 +144,12 @@ export default function ContentStudioPage() {
 
     try {
       const created = await generateContentDraft({
-        topic: topic.trim() || "AI Automation for Growing Businesses",
-        audience: audience.trim() || brand.audience || "B2B Decision Makers",
+        topic: topic.trim(),
+        audience: audience.trim() || brand.audience || "",
         platform,
         format,
         tone,
-        call_to_action: cta.trim() || brand.default_cta || "Book a demo",
+        call_to_action: cta.trim() || brand.default_cta || "",
       });
 
       clearTimers();
@@ -298,6 +298,19 @@ export default function ContentStudioPage() {
         tone="error"
         onDismiss={() => setErrorToast(null)}
       />
+
+      {/* Create Sub-Navigation Tabs */}
+      <div className="inline-flex rounded-[10px] border border-border-subtle bg-surface p-1">
+        <span className="px-3 py-1.5 rounded-[8px] bg-soft-green text-forest text-xs font-semibold">
+          Drafts &amp; Studio ({contentItems.length})
+        </span>
+        <Link
+          href="/calendar"
+          className="px-3 py-1.5 rounded-[8px] text-slate-copy hover:text-forest text-xs font-medium transition-colors"
+        >
+          Publishing Calendar
+        </Link>
+      </div>
 
       {/* Clean Filter & Primary Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -698,7 +711,9 @@ export default function ContentStudioPage() {
                 id="cs-aud"
                 type="text"
                 required
-                placeholder={`e.g. ${brand.audience}`}
+                placeholder={
+                  brand.audience ? `e.g. ${brand.audience}` : "Target audience..."
+                }
                 value={audience}
                 onChange={(e) => setAudience(e.target.value)}
                 className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle bg-surface text-sm text-forest"
@@ -757,7 +772,9 @@ export default function ContentStudioPage() {
               <input
                 id="cs-cta"
                 type="text"
-                placeholder={`e.g. ${brand.default_cta}`}
+                placeholder={
+                  brand.default_cta ? `e.g. ${brand.default_cta}` : "Enter call to action..."
+                }
                 value={cta}
                 onChange={(e) => setCta(e.target.value)}
                 className="w-full min-h-[42px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"

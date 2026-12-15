@@ -206,3 +206,88 @@ export function createIdempotencyKey(prefix = "req"): string {
   }
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
+
+export async function uploadMediaFile(
+  file: Blob,
+  filename = "upload.webp"
+): Promise<{ id: string; url: string; mime_type: string; size_bytes: number }> {
+  if (!API_BASE_URL) {
+    throw new ApiClientError(
+      "NEXT_PUBLIC_API_BASE_URL is not configured.",
+      0,
+      "BACKEND_NOT_CONFIGURED"
+    );
+  }
+
+  const form = new FormData();
+  form.append("file", file, filename);
+
+  const token = getStoredAccessToken();
+  const workspaceId = getStoredWorkspaceId();
+
+  const doPost = async (bearer: string | null) => {
+    const headers: Record<string, string> = {};
+    if (bearer) headers["Authorization"] = `Bearer ${bearer}`;
+    if (workspaceId) headers["x-workspace-id"] = workspaceId;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60000);
+    try {
+      return await fetch(`${API_BASE_URL}/uploads`, {
+        method: "POST",
+        headers,
+        body: form,
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        throw new ApiClientError(
+          "Upload timed out. Please try again.",
+          504,
+          "TIMEOUT"
+        );
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let res = await doPost(token);
+  if (res.status === 401) {
+    const refreshed = await tryRefreshAccessToken();
+    if (refreshed) {
+      res = await doPost(refreshed);
+    }
+  }
+
+  if (!res.ok) {
+    let parsed: ApiErrorEnvelope | null = null;
+    try {
+      parsed = (await res.json()) as ApiErrorEnvelope;
+    } catch {
+      parsed = null;
+    }
+    throw new ApiClientError(
+      parsed?.error?.message || `Upload failed with status ${res.status}`,
+      res.status,
+      parsed?.error?.code
+    );
+  }
+
+  const data = (await res.json()) as {
+    id: string;
+    url: string;
+    mime_type: string;
+    size_bytes: number;
+  };
+  let resolvedUrl = data.url;
+  if (resolvedUrl && resolvedUrl.startsWith("/")) {
+    try {
+      resolvedUrl = `${new URL(API_BASE_URL).origin}${resolvedUrl}`;
+    } catch {
+      // Keep original if API_BASE_URL is relative
+    }
+  }
+  return { ...data, url: resolvedUrl };
+}
