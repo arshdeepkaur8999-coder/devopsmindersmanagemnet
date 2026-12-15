@@ -24,9 +24,118 @@ import {
   StatusBadge,
   ToastBanner,
 } from "@/components/ui/Primitives";
-import { uploadMediaFile } from "@/lib/api-client";
+import {
+  API_BASE_URL,
+  getStoredAccessToken,
+  getStoredWorkspaceId,
+  uploadMediaFile,
+} from "@/lib/api-client";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import type { Platform, ProductRecord } from "@/lib/api-types";
+
+function resolveImageUrl(raw?: string | null): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  if (/^(https?:|blob:|data:)/i.test(trimmed)) return trimmed;
+  if (API_BASE_URL) {
+    try {
+      const origin = new URL(API_BASE_URL).origin;
+      return trimmed.startsWith("/")
+        ? `${origin}${trimmed}`
+        : `${API_BASE_URL}/${trimmed.replace(/^\/+/, "")}`;
+    } catch {
+      return trimmed;
+    }
+  }
+  return trimmed;
+}
+
+function ProductCardImage({
+  src,
+  alt,
+}: {
+  src?: string | null;
+  alt: string;
+}) {
+  const initialSrc = resolveImageUrl(src);
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(initialSrc);
+  const [authTried, setAuthTried] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const blobUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  if (!initialSrc) {
+    return (
+      <div className="flex flex-col items-center gap-1.5 text-muted-copy">
+        <Package className="w-8 h-8 opacity-60" />
+        <span className="text-[11px] font-medium">No product photo</span>
+      </div>
+    );
+  }
+
+  if (failed || !resolvedSrc) {
+    return (
+      <div className="flex flex-col items-center gap-1 text-[#8A5300] px-4 text-center">
+        <Package className="w-7 h-7 opacity-70" />
+        <span className="text-[11px] font-semibold">Image could not load</span>
+        <span className="text-[10px] text-muted-copy truncate max-w-[230px]">
+          Open Edit to update image URL or re-upload
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={resolvedSrc}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => {
+        if (!authTried && API_BASE_URL) {
+          try {
+            const targetOrigin = new URL(initialSrc).origin;
+            const apiOrigin = new URL(API_BASE_URL).origin;
+            if (targetOrigin === apiOrigin) {
+              setAuthTried(true);
+              const token = getStoredAccessToken();
+              const workspaceId = getStoredWorkspaceId();
+              const headers: Record<string, string> = {};
+              if (token) headers["Authorization"] = `Bearer ${token}`;
+              if (workspaceId) headers["x-workspace-id"] = workspaceId;
+              void fetch(initialSrc, { headers })
+                .then((res) =>
+                  res.ok ? res.blob() : Promise.reject(new Error("img"))
+                )
+                .then((blob) => {
+                  const objUrl = URL.createObjectURL(blob);
+                  if (blobUrlRef.current) {
+                    URL.revokeObjectURL(blobUrlRef.current);
+                  }
+                  blobUrlRef.current = objUrl;
+                  setResolvedSrc(objUrl);
+                })
+                .catch(() => setFailed(true));
+              return;
+            }
+          } catch {
+            // Fall through to failed state
+          }
+        }
+        setFailed(true);
+      }}
+      className="w-full h-full object-cover"
+    />
+  );
+}
 
 const ALL_PLATFORMS: Platform[] = ["linkedin", "instagram", "facebook", "website"];
 
@@ -174,7 +283,7 @@ export default function ProductsPage() {
   const [isCompressingImage, setIsCompressingImage] = useState(false);
   const [description, setDescription] = useState("");
   const [inStock, setInStock] = useState(true);
-  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [urlPreviewError, setUrlPreviewError] = useState(false);
 
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -303,6 +412,7 @@ export default function ProductsPage() {
     setCurrency("INR");
     setProductUrl("");
     setImageUrl("");
+    setUrlPreviewError(false);
     setImageMode("url");
     setUploadPreviewUrl(null);
     setUploadStats(null);
@@ -323,6 +433,7 @@ export default function ProductsPage() {
     setCurrency(item.currency || "INR");
     setProductUrl(item.product_url);
     setImageUrl(item.image_url ?? "");
+    setUrlPreviewError(false);
     setImageMode("url");
     setUploadPreviewUrl(null);
     setUploadStats(null);
@@ -803,8 +914,6 @@ export default function ProductsPage() {
               mrp && Number.isFinite(sellingNum) && mrp > sellingNum
                 ? Math.round(((mrp - sellingNum) / mrp) * 100)
                 : 0;
-            const showImage =
-              Boolean(item.image_url) && !brokenImages[item.id];
 
             return (
               <Card
@@ -814,27 +923,11 @@ export default function ProductsPage() {
                 <div>
                   {/* Product Image Preview */}
                   <div className="relative h-44 w-full bg-offwhite border-b border-border-subtle flex items-center justify-center overflow-hidden">
-                    {showImage ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.image_url ?? ""}
-                        alt={item.title}
-                        onError={() =>
-                          setBrokenImages((prev) => ({
-                            ...prev,
-                            [item.id]: true,
-                          }))
-                        }
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center gap-1.5 text-muted-copy">
-                        <Package className="w-8 h-8 opacity-60" />
-                        <span className="text-[11px] font-medium">
-                          No product photo
-                        </span>
-                      </div>
-                    )}
+                    <ProductCardImage
+                      key={item.image_url ?? "empty"}
+                      src={item.image_url}
+                      alt={item.title}
+                    />
 
                     {discountPct > 0 && (
                       <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#112A22] text-[#D4F358] text-[11px] font-bold tracking-wide shadow-sm">
@@ -1192,17 +1285,30 @@ export default function ProductsPage() {
                   type="url"
                   placeholder="https://yourstore.com/images/shoe.jpg"
                   value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
+                  onChange={(e) => {
+                    setImageUrl(e.target.value);
+                    setUrlPreviewError(false);
+                  }}
                   className="w-full min-h-[40px] px-3 rounded-[10px] border border-border-subtle text-sm text-forest"
                 />
                 {imageUrl.trim() && (
-                  <div className="h-28 w-full rounded-[10px] border border-border-subtle bg-offwhite overflow-hidden flex items-center justify-center">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={imageUrl.trim()}
-                      alt="Product preview"
-                      className="h-full w-full object-cover"
-                    />
+                  <div className="space-y-1">
+                    <div className="h-28 w-full rounded-[10px] border border-border-subtle bg-offwhite overflow-hidden flex items-center justify-center">
+                      {urlPreviewError ? (
+                        <p className="text-[11px] text-[#8A5300] px-3 text-center">
+                          Preview could not load. Make sure this is a direct image link (.jpg, .png, .webp) or use Upload Photo.
+                        </p>
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={imageUrl.trim()}
+                          alt="Product preview"
+                          referrerPolicy="no-referrer"
+                          onError={() => setUrlPreviewError(true)}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

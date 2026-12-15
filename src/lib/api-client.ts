@@ -276,18 +276,44 @@ export async function uploadMediaFile(
   }
 
   const data = (await res.json()) as {
-    id: string;
-    url: string;
-    mime_type: string;
-    size_bytes: number;
+    id?: string;
+    asset_id?: string;
+    url?: string;
+    public_url?: string;
+    file_url?: string;
+    download_url?: string;
+    asset_url?: string;
+    mime_type?: string;
+    size_bytes?: number;
   };
-  let resolvedUrl = data.url;
-  if (resolvedUrl && resolvedUrl.startsWith("/")) {
+  let resolvedUrl =
+    data.url ||
+    data.public_url ||
+    data.file_url ||
+    data.download_url ||
+    data.asset_url ||
+    "";
+  if (resolvedUrl && !/^https?:\/\//i.test(resolvedUrl)) {
     try {
-      resolvedUrl = `${new URL(API_BASE_URL).origin}${resolvedUrl}`;
+      const origin = new URL(API_BASE_URL).origin;
+      resolvedUrl = resolvedUrl.startsWith("/")
+        ? `${origin}${resolvedUrl}`
+        : `${API_BASE_URL}/${resolvedUrl.replace(/^\/+/, "")}`;
     } catch {
       // Keep original if API_BASE_URL is relative
     }
   }
-  return { ...data, url: resolvedUrl };
+  if (!resolvedUrl) {
+    throw new ApiClientError(
+      "Upload completed but no image URL was returned by the backend.",
+      502,
+      "UPLOAD_URL_MISSING"
+    );
+  }
+  return {
+    id: data.id ?? data.asset_id ?? "",
+    url: resolvedUrl,
+    mime_type: data.mime_type ?? file.type ?? "image/webp",
+    size_bytes: data.size_bytes ?? file.size,
+  };
 }
